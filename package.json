@@ -1,0 +1,21 @@
+{
+  "name": "veilprime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:bsc": "hardhat run scripts/deploy.mjs --network bscTestnet",
+    "serve:frontend": "python3 -m http.server 4173 --directory frontend"
+  },
+  "devDependencies": {
+    "@fhevm/solidity": "0.14.9",
+    "hardhat": "^2.22.0",
+    "@nomicfoundation/hardhat-ethers": "^3.0.0",
+    "ethers": "^6.13.0",
+    "chai": "^4.4.0"
+  },
+  "description": "Confidential prime brokerage on BSC testnet: FHE credit clearing, sealed dark-pool orders, policy controls and privacy receipts.",
+  "homepage": "https://veilprime.vercel.app"
+}

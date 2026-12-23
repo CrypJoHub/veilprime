@@ -1,0 +1,24 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+.deployer
+*.pem
+*.key
+id_rsa*
+wallet*.json
+keystore/
+
+# Dependencies and build output
+node_modules/
+artifacts/
+cache/
+dist/
+coverage/
+
+# Local noise
+.DS_Store
+*.log
+*.zip
+screenshots/
+recordings/
