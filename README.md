@@ -7,6 +7,16 @@ encrypted end to end, and lets contracts compute on ciphertext. The only
 value ever disclosed by the credit engine is a single boolean:
 *liquidatable or not*.
 
+**v104 — balance enforcement.** The base currency is **Veil USD (vUSD)**,
+a faucet-minted test stable with no real value; **tBNB is gas only**, never
+collateral. Claim vUSD from the faucet (mints **100,000 vUSD** to your
+wallet on claim, repeatable after a **1-hour cooldown**), shield it into
+vault custody, then open a position: collateral is capped by your shielded
+balance and borrowing is capped at **75% LTV**, both enforced in the UI
+before sending and again in the contract, so amounts you do not hold cannot
+go through. The wallet dropdown shows your vUSD balance, shielded vUSD,
+and tBNB (gas), updating after claim, shield, open, borrow, and repay.
+
 **Live app:** https://veilprime.vercel.app
 
 > Testnet hackathon build. Not audited. No real funds, no mainnet claim.
@@ -24,20 +34,26 @@ public, the product would not be worse — it would not exist.
 One shared confidential core, three modules, each labelled with its real
 scope:
 
-- **Confidential Vault** (`ConfidentialVault`) — shielded `euint64` balances.
-  Authorized modules credit/debit encrypted amounts; debits are branchless
-  (`FHE.select`): insufficient funds move 0 instead of reverting, so a failed
-  debit leaks nothing.
+- **Confidential Vault** (`ConfidentialVaultV2`, v104) — real vUSD custody:
+  shielding transfers vUSD from your wallet into the vault and credits your
+  shielded balance; unshielding returns it. Opening a position debits the
+  shielded balance and reverts `insufficient shielded balance` if the
+  collateral exceeds what you shielded. (The v103 `ConfidentialVault` kept
+  encrypted accounting numbers with no custody check and is superseded.)
+- **Veil USD** (`VeilTestCollateral`, ticker **vUSD**) — test stable, no
+  real value. The faucet mints 100,000 vUSD on claim, repeatable after a
+  1-hour cooldown, so testing never needs a tBNB bridge; tBNB is gas only.
 - **Policy Registry** (`PolicyRegistry`) — per-user encrypted daily spend cap,
   plaintext target allowlist, minimum-health threshold, and a revocable
   auditor who can be granted decrypt access to the cap. `checkSpend` returns
   only an encrypted boolean: `amount <= cap AND allowlisted`.
-- **Module 2 — FHE Credit & Agent Clearinghouse** (`CreditEngine`, the heavy
-  engine) — encrypted collateral/cashflow/debt, homomorphic health check with
-  no encrypted division (cross-multiplication, 75% max LTV), branchless
-  borrow/repay, and selective disclosure: `liquidatable` is the only value
-  marked publicly decryptable. Collateral, cashflow, debt, and balances stay
-  encrypted.
+- **Module 2 — FHE Credit & Agent Clearinghouse** (`CreditEngineV2`, the
+  heavy engine) — open position debits shielded vUSD (capped by shielded
+  balance), borrow is capped at 75% LTV against position collateral and
+  reverts `exceeds LTV` above it, repay debits shielded balance, cashflow
+  stays FHE-encrypted, and the homomorphic health check uses
+  cross-multiplication (no encrypted division) with selective disclosure:
+  `liquidatable` is the only value marked publicly decryptable.
 - **Module 1 — Dark Pool** (`DarkPoolAuction`, **scoped adapter**) — sealed
   order intake (encrypted price / quantity / side) into 30-second epochs with
   an epoch lifecycle. FHE order matching, uniform clearing price, and
@@ -56,28 +72,37 @@ scope:
 
 ## Deployed contracts — BSC testnet (chain 97)
 
-Deployed 2026-12-21. Full record (tx hashes, gas) in
+Core modules deployed 2026-12-21; v104 balance-enforcement contracts
+deployed 2026-12-24. Full record (tx hashes, gas) in
 [`deployment.json`](deployment.json).
 
 | Contract | Address |
 |---|---|
-| ConfidentialVault | [`0x95DC596d65f6b78f18f72036aCc0a7Ca254515d1`](https://testnet.bscscan.com/address/0x95DC596d65f6b78f18f72036aCc0a7Ca254515d1) |
-| CreditEngine | [`0x9D892d709aE49Ddb475dde09C5f69FB550996E2a`](https://testnet.bscscan.com/address/0x9D892d709aE49Ddb475dde09C5f69FB550996E2a) |
+| VeilTestCollateral (vUSD) | [`0xA3CcF01f83Ba31cC62b3c03ccD10e5Dc406012A0`](https://testnet.bscscan.com/address/0xA3CcF01f83Ba31cC62b3c03ccD10e5Dc406012A0) |
+| ConfidentialVaultV2 | [`0x9042Cf442aA9e621CBE8B8239153D6F9A1f1347f`](https://testnet.bscscan.com/address/0x9042Cf442aA9e621CBE8B8239153D6F9A1f1347f) |
+| CreditEngineV2 | [`0xf1e5aAd27116034469F0957A65eA2eDD13549d44`](https://testnet.bscscan.com/address/0xf1e5aAd27116034469F0957A65eA2eDD13549d44) |
 | PolicyRegistry | [`0x2194eAC7D5585630Af44B3d9d4851926f38846C3`](https://testnet.bscscan.com/address/0x2194eAC7D5585630Af44B3d9d4851926f38846C3) |
 | DarkPoolAuction | [`0x15B4d5E38Bd7B4d38b9D30DBFD17a4B95789c56A`](https://testnet.bscscan.com/address/0x15B4d5E38Bd7B4d38b9D30DBFD17a4B95789c56A) |
 | PrivacyReceipt | [`0xc0DB6771De5b944868173a7b7AF52F3a31d8FCB0`](https://testnet.bscscan.com/address/0xc0DB6771De5b944868173a7b7AF52F3a31d8FCB0) |
 
-The CreditEngine is authorized as a vault module
-(`ConfidentialVault.setModule(CreditEngine, true)`).
+CreditEngineV2 is authorized as a vault module
+(`ConfidentialVaultV2.setModule(CreditEngineV2, true)`).
+PolicyRegistry, DarkPoolAuction, and PrivacyReceipt are reused unchanged
+from 2026-12-21. The v103 ConfidentialVault
+(`0x95DC596d65f6b78f18f72036aCc0a7Ca254515d1`) and CreditEngine
+(`0x9D892d709aE49Ddb475dde09C5f69FB550996E2a`) are superseded.
 
 ## Repository layout
 
 ```
-frontend/    Live static site (v95): 7 pages, veil95.css/js, veil95-tx.js,
+frontend/    Live static site (v104): 7 pages, veil104.css/js, veil104-tx.js,
              bundled @fhevm/sdk + ethers (veil-lib.js), deployment.json
-contracts/   VeilPrime.sol — all five contracts
-test/        Hardhat tests (health-math mirror + non-FHE paths)
-scripts/     deploy.mjs (Hardhat), deploy-v18.mjs (tight-budget variant)
+contracts/   VeilPrime.sol (core modules), VeilPrimeV104.sol (vUSD,
+             ConfidentialVaultV2, CreditEngineV2)
+test/        Hardhat tests (health-math mirror + non-FHE paths,
+             veilprime-v104.test.mjs balance-enforcement suite)
+scripts/     deploy.mjs (Hardhat), deploy-v18.mjs (tight-budget variant),
+             deploy-v104.mjs (v104 contracts)
 docs/        THREAT-MODEL.md, NYM-ROUTING-REPORT.md
 deployment.json   Public BSC testnet deployment record
 ```
@@ -93,9 +118,12 @@ npm run serve:frontend   # python3 -m http.server 4173 --directory frontend
 # open http://localhost:4173
 ```
 
-Connect an EVM wallet on BSC testnet (chain 97). Amounts are FHE-encrypted
-in the browser before signing; encryption via the Zama relayer can take
-tens of seconds per call.
+Connect an EVM wallet on BSC testnet (chain 97). Claim 100,000 vUSD from
+the faucet on the Vault page, shield it, then open a position on Credit —
+collateral cannot exceed your shielded balance and borrowing cannot exceed
+75% LTV. Cashflow is FHE-encrypted in the browser before signing;
+encryption via the Zama relayer can take tens of seconds per call. The
+wallet dropdown shows vUSD, shielded vUSD, and tBNB (gas) balances.
 
 ## Compile and test the contracts
 
@@ -136,7 +164,19 @@ to `https://bsc-testnet-rpc.publicnode.com`; override with `BSC_RPC`.
   pending a local Nym client and measured routing report.
 - **Metadata is public.** Addresses, timing, transaction existence, epoch
   order counts, and the disclosed `liquidatable` boolean are visible.
-  Amounts, balances, collateral, cashflow, debt, and caps are encrypted.
+  Cashflow and policy caps are encrypted. In v104, collateral, debt, and
+  shielded amounts are plaintext mirrors on-chain: FHE cannot branch for
+  the balance/LTV enforcement, and shield transfers are already public
+  token transfers. Cashflow stays encrypted.
+- **Health decrypt unverified in the v104 run.** The health poke confirmed
+  on-chain, but public decrypt of `is_liquidatable` hit a Zama relayer
+  readiness timeout during v104 testing, so that decrypt path is
+  unverified for v104; positions were healthy by the enforced math.
+- **No liquidation or interest.** Enforcement caps opening and borrowing;
+  there is no liquidation engine or interest accrual yet.
+- **vUSD has no value.** The faucet mints without limit over time
+  (100,000 per claim, 1-hour cooldown); it proves custody mechanics, not
+  value.
 - **Price index is keeper-set** by the contract owner (demo oracle), not a
   production oracle feed. Collateral/cashflow authenticity (attestations) is
   out of scope for this build.
