@@ -1,6 +1,6 @@
 {
   "project": "VeilPrime",
-  "version": "v107-activity-below-contract (live; contracts unchanged from v104)",
+  "version": "v108-wallet-simple (live; contracts unchanged from v104)",
   "network": "bscTestnet",
   "chainId": 97,
   "deployer": "0x038E767e1b35b5C1B657413B3B57698C136Bd393",
@@ -49,10 +49,11 @@
   "finalBalance": "0.0000200372",
   "walletDropdown": {
     "balances": "vUSD, shielded vUSD, tBNB gas in dropdown, auto-refresh",
-    "receive": "QR + full address + copy, BSC Testnet chain 97",
-    "send": "tBNB/vUSD validation, Max, wallet-signed, tx link",
-    "addVusd": "wallet_watchAsset vUSD",
-    "network": "Switch/add BSC Testnet",
+    "mainView": "Send + Receive buttons only, Disconnect, no QR code",
+    "receive": "copies wallet address automatically",
+    "send": "second view inside dropdown card: recipient, amount, Max, tBNB/vUSD, validation",
+    "keyboardFix": "viewport resize (mobile keyboard) repositions card instead of closing it",
+    "network": "Switch/add BSC Testnet only when on wrong network",
     "corners": "dropdown card slightly rounded 14px"
   },
   "activity": {
