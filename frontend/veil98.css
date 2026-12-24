@@ -1,0 +1,512 @@
+/* VeilPrime v95 — v94 design unchanged; browser tap blue light
+   removed everywhere (see v95 block at end). */
+:root{--black:#0a0b0d;--white:#fff;--paper:#fff;--footer:#0052ff;--ghost:#0040cc;--ink:#0a0b0d;--muted:#5b616e;--quiet:#5b616e;--blue:#0052ff;--blue-dark:#0040cc;--on-dark:#fff;--body-dark:#e6eeff;--muted-dark:#dbe7ff;--blue-light:#e6eeff;--legal-dark:#dbe7ff;--ok:#098551;--warn:#b25e09;--danger:#cf202f;--rule-l:#dee1e6;--rule-d:rgba(255,255,255,.3);--sans:"Inter Variable","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Roboto Mono",ui-monospace,Consolas,monospace;--page-x:80px;--split:80px;--cell-x:64px;--cell-y:64px;--header-h:88px;--hero-h:700px;--art-h:475px;--motion:.15s cubic-bezier(.4,0,.2,1)}
+@media(max-width:899px){:root{--page-x:20px;--split:40px;--cell-x:32px;--cell-y:40px;--hero-h:520px;--art-h:256px}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{background:var(--white);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:24px;font-weight:400;-webkit-font-smoothing:antialiased;margin:0}
+h1,h2,h3,p,dl,dd,ul,ol,figure{margin:0}code,.mono{font-family:var(--mono)}a{color:inherit}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.label{font-size:12px;line-height:16px;font-weight:500;letter-spacing:1.4px;text-transform:uppercase;color:var(--blue)}
+.band{--bg:var(--white);--fg:var(--ink);--rule:var(--rule-l);--tag:var(--blue);--meta:var(--muted);--body:var(--quiet);background:var(--bg);color:var(--fg)}
+.band--paper{--bg:var(--paper);--body:var(--muted)}
+.band--black{--bg:var(--blue);--fg:var(--on-dark);--rule:var(--rule-d);--tag:var(--blue-light);--meta:var(--muted-dark);--body:var(--body-dark)}
+.band--ink{--bg:var(--blue);--fg:var(--on-dark);--rule:var(--rule-d);--tag:var(--blue-light);--meta:var(--muted-dark);--body:var(--body-dark)}
+.band .label{color:var(--tag)}
+/* header inside hero, exactly as reference */
+.site-header{position:relative;z-index:3;display:flex;align-items:center;gap:32px;min-height:var(--header-h);padding:16px var(--page-x);color:var(--on-dark)}
+.site-header__mark{display:inline-flex;align-items:center;gap:10px;color:inherit;font-size:20px;line-height:24px;font-weight:500;letter-spacing:-.2px;text-decoration:none;white-space:nowrap}
+.site-header__glyph{width:24px;height:24px;flex:none}
+.site-header__nav{display:flex;gap:8px}
+.site-header__link{padding:16px;border-radius:9999px;color:inherit;text-decoration:none;transition:color var(--motion),background-color var(--motion);white-space:nowrap}
+.site-header__link:hover,.site-header__link.on{background:rgba(255,255,255,.1)}
+.site-header__actions{display:flex;align-items:center;gap:16px;margin-left:auto}
+.net{font-size:14px;line-height:20px;color:var(--body-dark);white-space:nowrap}
+.pill,.profile,.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid currentColor;border-radius:9999px;background:transparent;color:inherit;padding:8px 16px;font-size:14px;line-height:20px;text-decoration:none;white-space:nowrap;transition:color var(--motion),background-color var(--motion)}
+.pill--solid,.profile,.cta{background:var(--white);border-color:var(--white);color:var(--blue)}
+.pill--solid:hover,.profile:hover,.cta:hover{opacity:.85}
+.band .cta{background:var(--blue);border-color:var(--blue);color:var(--white)}
+.band--black .cta,.band--ink .cta{background:var(--white);border-color:var(--white);color:var(--blue)}
+.profile .avatar{display:none}.wallet-chev{font-size:10px}
+@media(max-width:899px){.site-header__nav{display:none}.site-header__name{display:none}.site-header__actions{gap:8px}.net{display:none}}
+/* hero: full viewport, black ribbed art, centered */
+.hero{position:relative;display:flex;flex-direction:column;min-height:max(var(--hero-h),100svh);overflow:hidden;background:var(--blue);color:var(--on-dark)}
+.hero--compact{min-height:max(calc(var(--hero-h)*.72),72svh)}
+.hero__art{position:absolute;inset:0;pointer-events:none;background:
+ radial-gradient(ellipse 60% 45% at 72% 18%,rgba(255,255,255,.16),transparent 60%),
+ repeating-linear-gradient(115deg,transparent 0 118px,rgba(255,255,255,.07) 118px 119px),
+ repeating-linear-gradient(25deg,#004de8 0 90px,#0052ff 130px,#0858ff 155px,#0052ff 185px,#004de8 230px)}
+/* v77 VeilPrime animation (replaces the reference ring float):
+   a veil of encrypted strands sways in a wave, cipher beads descend
+   behind it, a blue seal line sweeps down and the V proof point
+   pulses at the vertex — inputs go in, only proof comes out. */
+.veil{position:absolute;top:0;bottom:0;right:4%;width:38%;pointer-events:none;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent),linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
+ -webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent),linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);mask-composite:intersect}
+.veil__strands{position:absolute;inset:0;display:flex;justify-content:space-between}
+.veil__strands i{position:relative;width:1px;height:100%;background:linear-gradient(180deg,transparent,rgba(255,255,255,.4) 22%,rgba(219,231,255,.75) 55%,rgba(255,255,255,.25) 82%,transparent);transform-origin:50% 0;animation:veil-sway 7s ease-in-out calc(var(--i)*-.19s) infinite alternate}
+.veil__strands i::after{content:"";position:absolute;left:50%;top:0;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.95);opacity:0;animation:veil-bead 9s linear calc(var(--i)*-.53s) infinite}
+@keyframes veil-sway{from{transform:rotate(-1.15deg) translateX(-3px)}to{transform:rotate(1.15deg) translateX(3px)}}
+@keyframes veil-bead{0%{top:-2%;opacity:0}12%{opacity:.95}70%{opacity:.75}88%,100%{top:102%;opacity:0}}
+.veil__v{position:absolute;left:50%;top:16%;width:min(230px,52%);transform:translateX(-50%);color:rgba(255,255,255,.22);animation:veil-breathe 9s ease-in-out infinite alternate}
+@keyframes veil-breathe{from{opacity:.55;transform:translateX(-50%) translateY(0)}to{opacity:1;transform:translateX(-50%) translateY(-12px)}}
+.veil__seal{position:absolute;left:2%;right:2%;top:0;height:64px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.14) 78%,rgba(255,255,255,.9) 98%,transparent);animation:veil-seal 9s ease-in-out infinite}
+@keyframes veil-seal{0%{transform:translateY(-70px);opacity:0}14%{opacity:1}82%{opacity:1}100%{transform:translateY(105vh);opacity:0}}
+.veil__proof{position:absolute;left:50%;top:calc(16% + min(188px,42vw));width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 rgba(255,255,255,.6);animation:veil-proof 3s ease-out infinite}
+@keyframes veil-proof{0%{box-shadow:0 0 0 0 rgba(255,255,255,.6)}70%,100%{box-shadow:0 0 0 26px rgba(255,255,255,0)}}
+@media(prefers-reduced-motion:reduce){:root{--motion:0s linear}.veil__strands i,.veil__strands i::after,.veil__v,.veil__seal,.veil__proof{animation:none}.veil__seal{display:none}}
+.hero__content{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;max-width:1200px;margin-inline:auto;padding:96px var(--page-x) 72px;text-align:center}
+.hero__content .label{color:var(--blue-light)}
+.hero__title{max-width:1040px;font-size:60px;line-height:60px;font-weight:400;letter-spacing:-.01em}
+.hero__lede{max-width:600px;font-size:18px;line-height:26px;color:var(--on-dark)}
+.hero__lede b{font-weight:500}
+.hero__actions{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-block:16px}
+@media(max-width:899px){.hero__title{font-size:40px;line-height:40px}.veil{right:-14%;width:72%;opacity:.55}}
+/* split: text | art, hairline gap */
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;background:var(--rule)}
+.split__text{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:32px;padding:var(--split);background:var(--bg)}
+.split__title{max-width:560px;font-size:40px;line-height:48px;font-weight:400}
+.split__text>p:not(.label){max-width:560px;color:var(--body)}
+.split__art{order:-1;height:var(--art-h);overflow:hidden;background:var(--bg)}
+@media(min-width:900px){.split{grid-template-columns:repeat(2,minmax(0,1fr))}.split__art{order:0;height:auto;min-height:var(--art-h)}@media(max-width:899px){.split__title{font-size:30px;line-height:36px}}}
+.diagram{height:100%;min-height:var(--art-h);display:flex;align-items:center;justify-content:center;padding:var(--split);color:var(--on-dark);background:radial-gradient(at 70% 20%,rgba(255,255,255,.14),transparent 60%),repeating-linear-gradient(90deg,transparent 0 63px,rgba(255,255,255,.08) 63px 64px),repeating-linear-gradient(0deg,transparent 0 63px,rgba(255,255,255,.08) 63px 64px),var(--blue)}
+.diagram__rail{position:relative;display:grid;gap:56px;width:100%;max-width:460px;padding:0;list-style:none}
+.diagram__rail:before{content:"";position:absolute;top:28px;bottom:28px;left:27px;width:1px;background:var(--blue-light)}
+.diagram__station{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:32px;row-gap:8px;align-items:center}
+.diagram__station+.diagram__station:before{content:"";position:absolute;top:-22px;left:22px;border-top:10px solid var(--blue-light);border-inline:6px solid transparent}
+.diagram__disc{grid-row:span 2;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c7d7ff 32%,#2f6bff 68%,#0040cc);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 12px 24px rgba(0,32,96,.45)}
+.diagram__title{font-size:24px;line-height:30px;align-self:end}
+.diagram__call{font-family:var(--mono);font-size:14px;line-height:20px;color:var(--blue-light);overflow-wrap:anywhere;align-self:start}
+/* lead + text block */
+.lead{display:flex;flex-direction:column;align-items:flex-start;gap:32px;padding:var(--split)}
+.lead__title{max-width:880px;font-size:40px;line-height:48px;font-weight:400}
+.lead__body{max-width:880px;color:var(--body)}
+.lead__pills{display:flex;flex-wrap:wrap;gap:12px}
+.text-block{display:flex;flex-direction:column;gap:16px;padding:var(--split) var(--split) 64px}
+.text-block__title{font-size:30px;line-height:36px;font-weight:400}
+.text-block>p{max-width:1140px;color:var(--body)}
+@media(max-width:899px){.lead__title{font-size:30px;line-height:36px}.text-block__title{font-size:24px;line-height:30px}}
+/* hairline tile grids, square cells */
+.tiles,.grid,.stats,.live-strip{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;background:var(--rule,#dee1e6);border-top:1px solid var(--rule,#dee1e6)}
+@media(min-width:900px){.tiles--2,.grid32,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles--3{grid-template-columns:repeat(3,minmax(0,1fr))}.stats,.live-strip{grid-template-columns:repeat(4,minmax(0,1fr))}.live-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tile,.panel,.stat,.live-strip .cell,.live-strip .ls{background:var(--bg,var(--white));color:var(--fg,var(--ink));min-width:0;display:flex;flex-direction:column}
+.tile--step{gap:8px;padding:var(--split)}
+.tile__kicker{font-family:var(--mono);font-size:18px;line-height:26px;color:var(--tag);overflow-wrap:anywhere;margin-bottom:24px}
+.tile__title{font-size:24px;line-height:30px;font-weight:400}
+.tile__body{display:flex;flex-direction:column;gap:12px;color:var(--body)}
+.tile__body p{max-width:620px}
+.tile--ticker{gap:16px;padding:48px var(--split)}
+.ticker{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:8px}
+.ticker__glyph{width:32px;height:32px;flex:none;display:inline-flex;align-items:center}.ticker__glyph svg{width:32px;height:26px}
+.ticker__name{font-size:16px;line-height:24px}
+.ticker__code{font-family:var(--mono);font-size:14px;line-height:20px;color:var(--meta)}
+.tile--editorial,.panel{gap:16px;padding:var(--cell-y) var(--cell-x)}
+.tile__head{display:flex;justify-content:space-between;gap:16px;min-height:16px;font-size:12px;line-height:16px;font-weight:500;letter-spacing:1.4px;text-transform:uppercase}
+.tile__category{color:var(--tag);text-align:right}
+.tile__headline{margin-top:64px;font-size:30px;line-height:36px;font-weight:400;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.panel h2{font-size:24px;line-height:30px;font-weight:400}
+.desc{color:var(--body);max-width:620px}
+.note{font-size:14px;line-height:20px;color:var(--meta,var(--muted))}
+.stat,.live-strip .cell,.live-strip .ls{padding:48px var(--split);gap:12px;justify-content:center}
+.stat .lab,.live-strip .k{font-size:12px;line-height:16px;font-weight:500;letter-spacing:1.4px;text-transform:uppercase;color:var(--tag,var(--blue))}
+.stat .val,.live-strip .v{font-size:30px;line-height:36px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat .sub{font-family:var(--mono);font-size:14px;line-height:20px;color:var(--meta,var(--muted))}
+.livedot{display:none}
+#ls-state{font-size:24px;line-height:30px}
+.rows{list-style:none;padding:0;display:grid;border-bottom:1px solid var(--rule)}
+.rows li{padding-block:16px;border-top:1px solid var(--rule);color:var(--fg)}
+.kv,.fact{display:flex;justify-content:space-between;gap:16px;padding-block:12px;border-top:1px solid var(--rule,var(--rule-l));font-size:14px;line-height:20px}
+.kv span{color:var(--meta,var(--muted))}.kv b{text-align:right;font-weight:400;overflow-wrap:anywhere;min-width:0}
+.link{text-decoration:underline;text-decoration-color:var(--rule,var(--rule-l));text-underline-offset:3px}
+.link:hover{text-decoration-color:currentColor}
+/* live panel / tx as paper band */
+.live-panel{background:var(--paper);color:var(--ink);padding:var(--split);display:flex;flex-direction:column;gap:32px;border-top:1px solid var(--rule-l)}
+.live-head{display:flex;justify-content:space-between;align-items:flex-start;gap:32px;flex-wrap:wrap}
+.live-head h2{font-size:40px;line-height:48px;font-weight:400;max-width:880px}
+.live-head .desc{color:var(--muted);margin-top:16px;max-width:880px}
+.live-tools{display:flex;gap:12px;flex-wrap:wrap}
+.seg,.seg2{display:inline-flex;gap:8px;position:relative}
+.seg button,.seg2 button{border:1px solid var(--muted);border-radius:9999px;background:transparent;color:var(--ink);padding:8px 16px;font-size:14px;line-height:20px;position:relative;z-index:1;transition:color var(--motion),background-color var(--motion)}
+.seg button.on,.seg2 button.on{background:var(--blue);border-color:var(--blue);color:var(--white)}
+.switch-thumb{display:none}
+.live-grid{display:grid;gap:1px;background:var(--rule-l);border:1px solid var(--rule-l)}
+.live-grid>div{background:var(--white);min-width:0}.live-grid>div>.mini-title{padding:32px 32px 0;margin-bottom:0}.live-grid .chart-box{padding-top:16px}
+@media(min-width:900px){.live-strip>*:last-child{grid-column:span 2}}
+/* v83 — cipher art replaces grey plates: plaintext -> FHE veil -> handle/proof */
+.cipher-art{height:100%;min-height:var(--art-h);margin:0;overflow:hidden;background:var(--paper)}
+.cipher-art svg{display:block;width:100%;height:100%;min-height:var(--art-h)}
+.ca-kicker{font-family:var(--mono);font-size:12px;letter-spacing:1.4px;fill:var(--blue)}
+.ca-kicker--veil{fill:var(--blue-light)}
+.ca-chip rect{fill:#fff;stroke:#dee1e6}
+.ca-chip text{font-family:var(--sans);font-size:18px;fill:var(--ink)}
+.ca-chip .ca-mono,.ca-out .ca-mono{font-family:var(--mono);font-size:12px;fill:var(--blue)}
+.ca-flow path{stroke:var(--blue);stroke-width:2;fill:none;stroke-dasharray:5 6}
+.ca-strands path{stroke:rgba(255,255,255,.55);stroke-width:2;fill:none}
+.ca-v{color:#fff}
+.ca-proofdot{fill:var(--blue-light)}
+.ca-out rect{fill:#fff;stroke:#dee1e6}
+.ca-out text{font-family:var(--sans);font-size:18px;fill:var(--ink)}
+.ca-out--dark rect{fill:var(--blue);stroke:var(--blue)}
+.ca-out--dark text{fill:#fff}
+.ca-out--dark circle{fill:none;stroke:var(--blue-light);stroke-width:2}
+.ca-out--dark path{fill:none;stroke:var(--blue-light);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ca-caption{font-family:var(--mono);font-size:12px;fill:var(--muted)}
+@media(min-width:900px){.live-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
+.chart-box{background:var(--white);padding:32px;position:relative;min-width:0}
+.mini-title{display:flex;justify-content:space-between;gap:16px;font-size:12px;line-height:16px;font-weight:500;letter-spacing:1.4px;text-transform:uppercase;color:var(--blue);margin-bottom:16px}
+.mini-title b{color:var(--ink);letter-spacing:0;text-transform:none;font-size:14px}
+canvas{width:100%;display:block}
+.chart-cap{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:12px}
+.chart-tip{position:absolute;pointer-events:none;background:var(--blue);color:var(--white);border-radius:9999px;padding:4px 12px;font-size:12px;opacity:0;transition:opacity var(--motion);white-space:nowrap;z-index:2}
+.chart-tip.on{opacity:1}
+.feed{background:var(--white);padding:32px}
+.feed .row{display:flex;justify-content:space-between;gap:16px;padding-block:12px;border-top:1px solid var(--rule-l);font-size:14px}
+.feed .row:first-child{border-top:0}
+.up{color:var(--ok)}.down{color:var(--danger)}
+.tx-actions{background:var(--white);color:var(--ink);padding:var(--split);display:flex;flex-direction:column;gap:16px;border-top:1px solid var(--rule-l)}
+.tx-inputs{display:grid;gap:16px}@media(min-width:900px){.tx-inputs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tx-btns{display:flex;flex-wrap:wrap;gap:12px}
+label{display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:16px;font-weight:500;letter-spacing:1.4px;text-transform:uppercase;color:var(--blue)}
+.inp,.search{width:100%;border:1px solid var(--rule-l);border-radius:0;background:var(--white);color:var(--ink);padding:12px 16px;font:inherit;font-size:16px;text-transform:none;letter-spacing:0}
+.inp:focus,.search:focus{outline:2px solid var(--blue);outline-offset:2px}
+.cta.wide{align-self:flex-start}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:32px;flex-wrap:wrap;padding:var(--split);background:var(--white)}
+.tab-label{font-size:40px;line-height:48px}
+.toolbar .search{max-width:360px}
+.twrap{background:var(--white);overflow-x:auto;border-top:1px solid var(--rule-l)}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}
+th{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;font-weight:500;color:var(--blue);text-align:left;padding:16px var(--cell-x);border-bottom:1px solid var(--rule-l);white-space:nowrap}
+td{padding:16px var(--cell-x);border-bottom:1px solid var(--rule-l);vertical-align:top;overflow-wrap:anywhere}
+.position{padding:32px var(--split);border-top:1px solid var(--rule);font-size:24px;line-height:30px}
+/* footer with ghost wordmark */
+.site-footer{position:relative;min-height:720px;overflow:hidden;padding:var(--split) var(--split) 0;background:var(--footer);color:var(--on-dark)}
+.site-footer__top{position:relative;z-index:1;display:grid;gap:20px 64px}
+@media(min-width:900px){.site-footer__top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.site-footer__brand{grid-column:1;grid-row:1}.site-footer__links{grid-column:1;grid-row:2}.site-footer__statement{grid-column:2;grid-row:1/span 2}}
+.site-footer__brand{color:var(--body-dark)}
+.site-footer__links ul{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));column-gap:64px;row-gap:16px;list-style:none;padding:0;margin:0}
+.site-footer__links a{color:var(--on-dark);font-size:14px;line-height:20px;text-decoration:none}
+.site-footer__links a:hover{text-decoration:underline;text-underline-offset:3px}
+.site-footer__statement{max-width:560px;font-size:24px;line-height:32px}
+.site-footer__legal{position:relative;z-index:1;margin-top:280px;padding-bottom:64px;font-size:12px;line-height:16px;color:var(--legal-dark)}
+.ghost{position:absolute;bottom:-.16em;left:50%;transform:translateX(-50%);font-size:clamp(120px,24vw,340px);font-weight:600;line-height:1;letter-spacing:-.04em;color:var(--ghost);white-space:nowrap;pointer-events:none;user-select:none}
+@media(max-width:899px){.site-footer{min-height:0}.site-footer__top{gap:0}.site-footer__brand{margin-bottom:20px}.site-footer__statement{margin-bottom:40px}.site-footer__links ul{display:flex;flex-wrap:wrap;column-gap:22px;row-gap:6px}.site-footer__links a{display:inline-flex;align-items:center;min-height:36px}.site-footer__legal{margin-top:160px}.tab-label{font-size:30px;line-height:36px}.live-head h2{font-size:30px;line-height:36px}}
+.wallet-menu{position:fixed;z-index:50;background:var(--white);color:var(--ink);border:1px solid var(--rule-l);border-radius:0;padding:32px;min-width:280px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 48px rgba(10,11,13,.16)}
+.wallet-menu-head{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.wallet-menu-head span{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--blue);font-weight:500}
+.wallet-menu-head small{color:var(--muted)}
+.wallet-menu-item{border:1px solid var(--muted);border-radius:9999px;background:transparent;padding:8px 16px;text-align:left}
+.wallet-menu-item:hover{background:var(--blue);border-color:var(--blue);color:var(--white)}
+.wallet-menu-item.danger{color:var(--danger);border-color:var(--danger)}
+.wallet-menu-item.danger:hover{background:var(--danger);color:var(--white)}
+.toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,0);background:var(--blue);color:var(--white);border-radius:9999px;padding:12px 24px;font-size:14px;opacity:0;pointer-events:none;transition:opacity var(--motion),transform var(--motion);z-index:60;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.rise,.reveal{opacity:1;transform:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.hero :focus-visible,.band--black :focus-visible,.site-footer :focus-visible{outline-color:#fff}
+
+/* v77 motion: VeilPrime veil animation above (strands/beads/seal/proof)
+   replaces the reference ring float. Pill/nav keep --motion .15s
+   cubic-bezier(.4,0,.2,1). Reduced motion: all animation off. */
+.link{transition:text-decoration-color var(--motion)}
+.pill:hover:not(:disabled),.seg button:hover:not(:disabled),.seg2 button:hover:not(:disabled){background:var(--blue);border-color:var(--blue);color:var(--white)}
+.band--black .pill:hover:not(:disabled),.band--ink .pill:hover:not(:disabled){background:var(--white);border-color:var(--white);color:var(--blue)}
+.pill--solid:hover,.profile:hover,.cta:hover{opacity:.85}
+button:disabled{opacity:.6;cursor:progress}
+.wallet-menu-item{transition:color var(--motion),background-color var(--motion)}
+.toast,.chart-tip{transition:none}
+
+/* v79 button visibility (Sethman Wed 2026-12-23): buttons must not blend
+   into the page background. Measured on v78: Dark Pool BUY/SELL seg sat on
+   the black band with ink text/border (SELL text contrast 1.27:1, BUY fill
+   1.27:1 vs page) and the white "Vault contracts" solid pill sat on paper
+   (fill/border 1.13:1 vs page). Fix only those contexts, same palette:
+   seg inverts on dark bands; solid pill is ink on light bands (as .cta
+   already was), white on dark bands. */
+.band--black .seg button,.band--ink .seg button,.band--black .seg2 button,.band--ink .seg2 button{border-color:var(--white);color:var(--white);background:transparent}
+.band--black .seg button.on,.band--ink .seg button.on,.band--black .seg2 button.on,.band--ink .seg2 button.on{background:var(--white);border-color:var(--white);color:var(--blue)}
+.band--black .seg button:hover:not(:disabled),.band--ink .seg button:hover:not(:disabled),.band--black .seg2 button:hover:not(:disabled),.band--ink .seg2 button:hover:not(:disabled){background:var(--white);border-color:var(--white);color:var(--blue)}
+.band .pill--solid{background:var(--blue);border-color:var(--blue);color:var(--white)}
+.band--black .pill--solid,.band--ink .pill--solid{background:var(--white);border-color:var(--white);color:var(--blue)}
+
+/* v80 — mobile bottom tab bar (Option A), mobile only */
+.mnav{display:none}
+@media(max-width:899px){
+.mnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(7,1fr);background:#0052ff;border-top:1px solid rgba(255,255,255,.3);padding-bottom:env(safe-area-inset-bottom)}
+.mnav svg{width:20px;height:20px;flex:none}
+.mnav__tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;color:#dbe7ff;font-size:10px;line-height:12px;font-weight:500;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.mnav__tab.on{color:#fff}
+.mnav__tab.on svg{color:#fff}
+.mnav__tab.on::before{content:"";position:absolute;top:-1px;left:18%;right:18%;height:2px;background:#fff}
+body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+}
+
+/* v89 mobile diagram: art band grows to fit all three stations */
+@media(max-width:899px){
+.split__art:has(.diagram){height:auto;overflow:visible}
+.diagram{min-height:0;padding:40px 20px}
+.diagram__rail{gap:44px}
+.diagram__station{column-gap:24px}
+.diagram__station+.diagram__station:before{top:-17px}
+}
+
+/* v90 — all display types (Sethman Wed 2026-12-23). Audit of v89 at
+   320/360/390/430/600/768/820/899/900/1024/1280/1440/1920/2560 found:
+   header actions (Connect Wallet) clipped off-canvas at 900-1024 because
+   desktop padding/nav switched on at 900 with no intermediate step; Nym
+   overflowed 16px at 900; tablets (600-899) got the phone layout, one
+   column with 20px gutters; small phones got 40px titles and 32px chart
+   padding; the mobile .split__title rule was dead code (nested inside a
+   min-width query); touch targets under 40px; toast sat under the mobile
+   tab bar. Design, colours, content unchanged — fluid steps only.
+   1440 desktop reference is untouched. */
+html{overflow-x:clip}
+img,svg,canvas,video{max-width:100%}
+.site-header{padding-inline:max(var(--page-x),env(safe-area-inset-left)) max(var(--page-x),env(safe-area-inset-right))}
+.hero__content,.lead,.live-panel,.tx-actions,.toolbar{padding-inline:max(var(--split),env(safe-area-inset-left)) max(var(--split),env(safe-area-inset-right))}
+.split__text,.tile--step,.tile--ticker,.stat,.live-strip .cell,.live-strip .ls,.position{padding-inline:max(var(--split),env(safe-area-inset-left)) max(var(--split),env(safe-area-inset-right))}
+.site-footer{padding-inline:max(var(--split),env(safe-area-inset-left)) max(var(--split),env(safe-area-inset-right))}
+/* small phones */
+@media(max-width:479px){
+:root{--page-x:16px;--split:20px;--cell-x:20px;--cell-y:32px;--hero-h:480px}
+.hero__title{font-size:34px;line-height:36px}
+.hero__lede{font-size:16px;line-height:24px}
+.hero__content{padding-top:56px;padding-bottom:56px}
+.split__title,.lead__title,.live-head h2,.tab-label{font-size:28px;line-height:34px}
+.text-block__title,.tile__headline,.stat .val,.live-strip .v{font-size:24px;line-height:30px}
+.tile__headline{margin-top:40px}
+.chart-box,.feed{padding:20px}
+.live-grid>div>.mini-title{padding:20px 20px 0}
+.diagram{padding:32px 16px}
+.diagram__station{grid-template-columns:48px minmax(0,1fr);column-gap:16px}
+.diagram__disc{width:48px;height:48px}
+.diagram__rail:before{left:23px}
+.diagram__station+.diagram__station:before{left:18px}
+.diagram__title{font-size:20px;line-height:26px}
+.diagram__call{font-size:13px}
+.mnav__tab{font-size:9px;min-height:54px}
+body{padding-bottom:calc(54px + env(safe-area-inset-bottom))}
+.site-footer__statement{font-size:20px;line-height:28px}
+.site-footer__legal{margin-top:96px}
+.wallet-menu{min-width:min(280px,calc(100vw - 32px));padding:24px}
+}
+/* large phones / small tablets: use the width */
+@media(min-width:600px) and (max-width:899px){
+:root{--page-x:32px;--split:40px;--cell-x:40px}
+.hero__title{font-size:48px;line-height:50px}
+.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.live-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tiles--2,.grid32,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tx-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* tablets */
+@media(min-width:768px) and (max-width:899px){
+:root{--page-x:40px;--split:48px;--cell-x:40px;--cell-y:48px}
+.hero__title{font-size:54px;line-height:56px}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.live-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tiles--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tile--step{padding:40px 32px}
+.live-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.tx-inputs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.site-footer__top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.site-footer__brand{grid-column:1;grid-row:1}
+.site-footer__links{grid-column:1;grid-row:2}
+.site-footer__statement{grid-column:2;grid-row:1/span 2;margin-bottom:0}
+.site-footer__links ul{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));column-gap:48px;row-gap:8px}
+}
+/* fix dead mobile split title (was nested in min-width query) */
+@media(max-width:899px){.split__title{font-size:30px;line-height:36px}}
+@media(max-width:479px){.split__title{font-size:28px;line-height:34px}}
+/* small laptops: header must fit, gutters step down */
+@media(min-width:900px) and (max-width:1199px){
+:root{--page-x:40px;--split:48px;--cell-x:40px;--cell-y:48px;--art-h:420px}
+.site-header{gap:16px}
+.site-header__nav{gap:2px}
+.site-header__link{padding:12px 10px}
+.site-header__actions{gap:10px}
+.net{display:none}
+.hero__title{font-size:52px;line-height:54px}
+.split__title,.lead__title,.live-head h2,.tab-label{font-size:36px;line-height:44px}
+.site-footer__statement{font-size:20px;line-height:28px}
+}
+@media(min-width:1200px) and (max-width:1439px){
+:root{--page-x:64px;--split:64px;--cell-x:48px;--cell-y:56px}
+.site-header__link{padding:14px 12px}
+}
+/* large / ultrawide: gutters and type scale with the screen */
+@media(min-width:1600px){
+:root{--page-x:clamp(80px,6vw,160px);--split:clamp(80px,5vw,128px);--cell-x:clamp(64px,4vw,96px)}
+.hero__title{font-size:clamp(60px,3.4vw,84px);line-height:1.02}
+.hero__content{max-width:1400px}
+.split__title,.lead__title,.live-head h2{font-size:44px;line-height:52px}
+}
+/* short landscape (phones sideways, small windows) */
+@media(max-height:520px) and (max-width:899px){
+.hero,.hero--compact{min-height:auto}
+.hero__content{padding-top:40px;padding-bottom:40px}
+.hero__title{font-size:32px;line-height:36px}
+.mnav__tab{min-height:48px}
+body{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+}
+/* touch: comfortable targets, toast above the tab bar */
+@media(pointer:coarse){
+.pill,.profile,.cta,.seg button,.seg2 button,.wallet-menu-item{min-height:44px}
+.site-footer__links a{min-height:44px;display:inline-flex;align-items:center}
+}
+@media(max-width:899px){.toast{bottom:calc(74px + env(safe-area-inset-bottom))}}
+/* print */
+@media print{
+.mnav,.veil,.toast,.hero__actions,.live-tools,.tx-btns{display:none!important}
+body{padding-bottom:0;background:#fff}
+.hero{min-height:auto;background:#fff;color:#0a0b0d}
+.site-header,.hero__lede{color:#0a0b0d}
+}
+
+
+/* v92 cipher art: mobile restored to pre-v91/v90 rendering exactly.
+   Desktop only: the 640x475 SVG was slice-cropped by the split column
+   (sides clipped at 900-1024, top/bottom at wide widths). Lock the
+   desktop SVG box to its native 640/475 ratio so slice has nothing
+   to crop; complete art at every desktop width. */
+@media(min-width:900px){
+.split__art:has(.cipher-art){display:flex;align-items:center;background:var(--paper)}
+.cipher-art{width:100%;height:auto;min-height:0}
+.cipher-art svg{width:100%;height:auto;min-height:0;aspect-ratio:640/475}
+}
+
+/* v92 all-display: tablet/intermediate band (600-899) shared the phone
+   256px slice band and clipped top/bottom worse as width grew.
+   Aspect-lock there too. Phone widths (<600) keep the restored
+   pre-v91/v90 rendering exactly, unchanged. */
+@media(min-width:600px) and (max-width:899px){
+.split__art:has(.cipher-art){height:auto;overflow:visible;background:var(--paper)}
+.cipher-art{height:auto;min-height:0}
+.cipher-art svg{width:100%;height:auto;min-height:0;aspect-ratio:640/475}
+}
+
+/* v93 Coinbase white/blue coherence: blue links/glyphs on white,
+   white on blue bands; nothing else changed. */
+::selection{background:var(--blue);color:#fff}
+.link{color:var(--blue)}
+.band--black .link,.band--ink .link{color:#fff}
+.ticker__glyph{color:var(--blue)}
+.band--black .ticker__glyph,.band--ink .ticker__glyph{color:#fff}
+.site-footer__brand{color:var(--blue-light)}
+
+/* v94 — shift desktop top nav slightly away from the logo (Sethman
+   Wed 2026-12-23). Logo, nav order/pills, BSC Testnet label and
+   Connect Wallet untouched; mobile header/tab bar untouched.
+   Measured v93 logo→nav gap: 16px at 900-1199, 32px at >=1200.
+   Small laptops get +24px (gap 40px; at 900 the nav→actions space
+   was 48px, so 24px still clears Connect Wallet), larger screens
+   get +32px (gap 64px). */
+@media(min-width:900px) and (max-width:1199px){.site-header__nav{margin-left:24px}}
+@media(min-width:1200px){.site-header__nav{margin-left:32px}}
+
+
+/* v95 — remove the browser tap blue light (Sethman Wed 2026-12-23:
+   "Check the browser tap blue lights and remove it").
+   Cause found in v94: -webkit-tap-highlight-color:transparent was set
+   only on button and .mnav__tab, so every link (logo, desktop nav,
+   footer links, .link, BscScan links, pill anchors) and any other
+   tappable element still painted the browser's default translucent
+   blue tap flash on Android/iOS. Touch also left :hover fills stuck
+   on (blue pill/seg/wallet-item fills) until the next tap elsewhere,
+   and pointer focus could paint the default outline.
+   Fix, tap/focus artefacts only — no layout, colour, content or
+   feature change; intentional .on selected states, desktop hover,
+   status updates and the white/Coinbase-blue design untouched:
+   1. Transparent tap highlight on html, every element, and named
+      interactive elements (belt and braces for older WebViews).
+   2. Pointer/touch focus paints no outline; keyboard focus keeps
+      the existing :focus-visible ring (white on blue bands). Text
+      inputs still show their deliberate focus outline because the
+      browser treats them as keyboard-focusable.
+   3. On no-hover (touch) devices, hover fills do not stick after a
+      tap; each control returns to its resting colours. Devices
+      with a real hover pointer keep every v94 hover state. */
+html{-webkit-tap-highlight-color:transparent}
+*,*::before,*::after{-webkit-tap-highlight-color:transparent}
+a,button,input,select,textarea,label,summary,[role="button"],[tabindex],.site-header__mark,.site-header__link,.pill,.profile,.cta,.seg button,.seg2 button,.mnav__tab,.site-footer__links a,.link,.wallet-menu-item,.tile,.panel,.stat,.cell,.ls{-webkit-tap-highlight-color:transparent}
+:focus:not(:focus-visible){outline:none}
+@media(hover:none){
+.site-header__link:hover{background:transparent}
+.site-header__link.on:hover{background:rgba(255,255,255,.1)}
+.pill:hover:not(:disabled){background:transparent;border-color:currentColor;color:inherit;opacity:1}
+.pill--solid:hover,.profile:hover,.cta:hover{opacity:1}
+.pill.pill--solid:hover,.profile:hover{background:var(--white);border-color:var(--white);color:var(--blue)}
+.band .pill.pill--solid:hover{background:var(--blue);border-color:var(--blue);color:var(--white)}
+.band--black .pill.pill--solid:hover,.band--ink .pill.pill--solid:hover{background:var(--white);border-color:var(--white);color:var(--blue)}
+.band--black .pill:hover:not(:disabled),.band--ink .pill:hover:not(:disabled){background:transparent;border-color:currentColor;color:inherit}
+.seg button:hover:not(:disabled):not(.on),.seg2 button:hover:not(:disabled):not(.on){background:transparent;border-color:var(--muted);color:var(--ink)}
+.band--black .seg button:hover:not(:disabled):not(.on),.band--ink .seg button:hover:not(:disabled):not(.on),.band--black .seg2 button:hover:not(:disabled):not(.on),.band--ink .seg2 button:hover:not(:disabled):not(.on){background:transparent;border-color:var(--white);color:var(--white)}
+.wallet-menu-item:hover{background:transparent;color:inherit}
+.wallet-menu-item.danger:hover{background:transparent;color:var(--danger);border-color:var(--danger)}
+.site-footer__links a:hover{text-decoration:none}
+.link:hover{text-decoration-color:var(--rule,var(--rule-l))}
+}
+
+/* v96 — Aegis-style grain on blue surfaces only (Sethman Wed
+   2026-12-23: "Apply the grains on the blue colors on veil, like
+   that of aegis"). Same noise character as Aegis Stream's grain2
+   overlay: static SVG fractalNoise, baseFrequency .72, 2 octaves,
+   180px tile, desaturated, overlay blend (Aegis: opacity .30 over
+   the whole page; here rect opacity .42, alpha forced opaque with contrast stretch so grain reads on saturated blue baked into the tile and
+   blended into the blue background layer only, so white surfaces,
+   text, icons and chart lines stay clean and clicks/contrast are
+   untouched). No nebula bands, no animation, nothing else changed. */
+:root{--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.7' intercept='-.35'/%3E%3CfeFuncG type='linear' slope='1.7' intercept='-.35'/%3E%3CfeFuncB type='linear' slope='1.7' intercept='-.35'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.42'/%3E%3C/svg%3E")}
+/* blue bands/sections and the blue-filled cells inside them */
+.band--black,.band--ink,
+.band--black .split__text,.band--ink .split__text,
+.band--black .split__art,.band--ink .split__art,
+.band--black .tile,.band--ink .tile,
+.band--black .panel,.band--ink .panel,
+.band--black .stat,.band--ink .stat,
+.band--black .text-block,.band--ink .text-block,
+.band--black .lead,.band--ink .lead,
+.band--black .position,.band--ink .position,
+.site-footer,.mnav,.toast,.chart-tip,
+.band .cta,.band .pill--solid,
+.seg button.on,.seg2 button.on,
+.diagram__disc{
+ background-image:var(--grain);background-blend-mode:overlay}
+/* hero art: grain layer over the existing ribbed blue art */
+.hero__art{background-image:var(--grain),
+ radial-gradient(ellipse 60% 45% at 72% 18%,rgba(255,255,255,.16),transparent 60%),
+ repeating-linear-gradient(115deg,transparent 0 118px,rgba(255,255,255,.07) 118px 119px),
+ repeating-linear-gradient(25deg,#004de8 0 90px,#0052ff 130px,#0858ff 155px,#0052ff 185px,#004de8 230px);
+ background-blend-mode:overlay,normal,normal,normal}
+/* Shield/Open/Seal diagram: grain over existing blue grid art */
+.diagram{background-image:var(--grain),
+ radial-gradient(at 70% 20%,rgba(255,255,255,.14),transparent 60%),
+ repeating-linear-gradient(90deg,transparent 0 63px,rgba(255,255,255,.08) 63px 64px),
+ repeating-linear-gradient(0deg,transparent 0 63px,rgba(255,255,255,.08) 63px 64px);
+ background-blend-mode:overlay,normal,normal,normal}
+/* blue hover fills get grain too; white fills on blue stay clean */
+.pill:hover:not(:disabled),.seg button:hover:not(:disabled),.seg2 button:hover:not(:disabled),.wallet-menu-item:hover{
+ background-image:var(--grain);background-blend-mode:overlay}
+.band--black .cta,.band--ink .cta,
+.band--black .pill--solid,.band--ink .pill--solid,
+.band--black .seg button.on,.band--ink .seg button.on,
+.band--black .seg2 button.on,.band--ink .seg2 button.on,
+.band--black .pill:hover:not(:disabled),.band--ink .pill:hover:not(:disabled),
+.band--black .seg button:hover:not(:disabled),.band--ink .seg button:hover:not(:disabled),
+.band--black .seg2 button:hover:not(:disabled),.band--ink .seg2 button:hover:not(:disabled),
+.wallet-menu-item.danger:hover{background-image:none}
+@media(hover:none){
+ .pill:hover:not(:disabled),.seg button:hover:not(:disabled):not(.on),.seg2 button:hover:not(:disabled):not(.on),.wallet-menu-item:hover{background-image:none}
+ .band .pill.pill--solid:hover{background-image:var(--grain);background-blend-mode:overlay}
+ .band--black .pill.pill--solid:hover,.band--ink .pill.pill--solid:hover{background-image:none}
+}
+
+/* v97 — Dark Pool orders table visibility fix (Sethman Wed 2026-12-23:
+   headers showed, rows looked empty). The orders toolbar/table sit inside
+   the blue .band--black section, which sets white text, but .toolbar and
+   .twrap paint a white background without resetting text colour — so the
+   "Sealed orders on-chain" label and every order row rendered white on
+   white (headers stayed visible only because th sets blue explicitly).
+   Reset ink text on those white surfaces; nothing else changed. */
+.toolbar,.twrap{color:var(--ink)}
+
+/* v98: position-gated actions stay clickable so they can explain, but look gated */
+.needs-position{opacity:.55 !important}
