@@ -7,6 +7,15 @@ encrypted end to end, and lets contracts compute on ciphertext. The only
 value ever disclosed by the credit engine is a single boolean:
 *liquidatable or not*.
 
+**v105–v107 — wallet dropdown and activity order.** The wallet dropdown
+shows vUSD, shielded vUSD, and tBNB (gas) balances with auto-refresh,
+Receive (QR + full address + copy), Send tBNB/vUSD with validation and
+Max, Add vUSD to wallet, and Switch/add BSC Testnet when on the wrong
+network. The dropdown card corners are slightly rounded. The connected
+wallet activity block sits below the "Contracts live" panel, with one
+card per transaction hash, newest first; a pending card updates in place
+to confirmed instead of duplicating. Contracts are unchanged from v104.
+
 **v104 — balance enforcement.** The base currency is **Veil USD (vUSD)**,
 a faucet-minted test stable with no real value; **tBNB is gas only**, never
 collateral. Claim vUSD from the faucet (mints **100,000 vUSD** to your
@@ -95,7 +104,7 @@ from 2026-12-21. The v103 ConfidentialVault
 ## Repository layout
 
 ```
-frontend/    Live static site (v104): 7 pages, veil104.css/js, veil104-tx.js,
+frontend/    Live static site (v107): 7 pages, veil107.css/js, veil107-tx.js,
              bundled @fhevm/sdk + ethers (veil-lib.js), deployment.json
 contracts/   VeilPrime.sol (core modules), VeilPrimeV104.sol (vUSD,
              ConfidentialVaultV2, CreditEngineV2)
