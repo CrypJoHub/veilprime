@@ -1,44 +1,50 @@
 {
   "project": "VeilPrime",
+  "version": "v104-balance-enforcement",
   "network": "bscTestnet",
   "chainId": 97,
   "deployer": "0x038E767e1b35b5C1B657413B3B57698C136Bd393",
-  "deployedAt": "2026-12-21T13:27:40.075Z",
+  "deployedAt": "2026-12-24T09:33:00.252Z",
+  "baseCurrency": "Veil USD (vUSD) test stable, faucet-minted, no real value; tBNB is gas only",
   "contracts": {
     "ConfidentialVault": "0x95DC596d65f6b78f18f72036aCc0a7Ca254515d1",
     "CreditEngine": "0x9D892d709aE49Ddb475dde09C5f69FB550996E2a",
     "PolicyRegistry": "0x2194eAC7D5585630Af44B3d9d4851926f38846C3",
     "DarkPoolAuction": "0x15B4d5E38Bd7B4d38b9D30DBFD17a4B95789c56A",
-    "PrivacyReceipt": "0xc0DB6771De5b944868173a7b7AF52F3a31d8FCB0"
+    "PrivacyReceipt": "0xc0DB6771De5b944868173a7b7AF52F3a31d8FCB0",
+    "VeilTestCollateral": "0xA3CcF01f83Ba31cC62b3c03ccD10e5Dc406012A0",
+    "ConfidentialVaultV2": "0x9042Cf442aA9e621CBE8B8239153D6F9A1f1347f",
+    "CreditEngineV2": "0xf1e5aAd27116034469F0957A65eA2eDD13549d44"
   },
   "txHashes": {
     "ConfidentialVault": "0x8cc12da2a9143e5a7284d34fadc16e7dda080d2078ffe6c05f6b8cd7c39b7a0c",
     "CreditEngine": "0x4a30e87bf36fd06a435e4e0e0777e4e53c1fac05c7b79aa40b64b4375aa57f2c",
     "PolicyRegistry": "0xccd6411d8c0f668ac7c4d65be945201b7e1be14faf1780e60ed739e6f63b1c80",
     "DarkPoolAuction": "0x3f81fa522ed991ce1a19bad63ef90c278412bbe56a373beef09af53e3e117c9e",
-    "PrivacyReceipt": "0x8a8d4624d556751a914f882b8e6545d8d689576b93357722da8e9fcaee5e5647"
+    "PrivacyReceipt": "0x8a8d4624d556751a914f882b8e6545d8d689576b93357722da8e9fcaee5e5647",
+    "VeilTestCollateral": "0x1f7f89446d174ffd21a00b61b99228a48b330a8b292e294e30917c7be7d5a6b4",
+    "ConfidentialVaultV2": "0x6ba47bd492ccf00c654e13e46e963668023b294c13cd53fb75b5dc452e2a36f3",
+    "CreditEngineV2": "0xeff2aa00a7a9c4d85d3019295ec557af864afe143cb9f51e5d917410bce14b4a"
   },
   "gasUsed": {
     "ConfidentialVault": "919333",
     "CreditEngine": "1422281",
     "PolicyRegistry": "895032",
     "DarkPoolAuction": "861427",
-    "PrivacyReceipt": "206302"
+    "PrivacyReceipt": "206302",
+    "VeilTestCollateral": "560874",
+    "ConfidentialVaultV2": "1018659",
+    "CreditEngineV2": "1603751"
+  },
+  "previousContracts": {
+    "ConfidentialVault": "0x95DC596d65f6b78f18f72036aCc0a7Ca254515d1",
+    "CreditEngine": "0x9D892d709aE49Ddb475dde09C5f69FB550996E2a",
+    "note": "v103 and earlier; replaced in v104 by ConfidentialVaultV2/CreditEngineV2 with balance enforcement. PolicyRegistry/DarkPoolAuction/PrivacyReceipt reused unchanged."
   },
   "vaultModuleSet": {
-    "module": "0x9D892d709aE49Ddb475dde09C5f69FB550996E2a",
-    "txHash": "0x895b3f407eba060d814fea0568f61fce7cab172e97f1d2cb0ea006e0ccaa8eef",
-    "gasUsed": "47818"
+    "module": "0xf1e5aAd27116034469F0957A65eA2eDD13549d44",
+    "txHash": "0xa17eebe9ca22d1296e15cfb820758e468508c8525384f54aa6954b478b7c40d2",
+    "gasUsed": "47840"
   },
-  "finalBalance": "0.0000346387",
-  "smoke": {
-    "PrivacyReceipt.issue": {
-      "txHash": "0x90825f3b2215da5c11b9ad83ebaad449dfd20b1d4cf6de20b9ac48c700225d6e",
-      "gasUsed": "135312"
-    },
-    "PolicyRegistry.setAllowlist": {
-      "txHash": "0x6efb90cc85446a24f18a1fc0c43cfa4e8d389f7b23409091a1b7f975ee3a347c",
-      "gasUsed": "46108"
-    }
-  }
+  "finalBalance": "0.0000200372"
 }
