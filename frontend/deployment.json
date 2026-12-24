@@ -1,6 +1,6 @@
 {
   "project": "VeilPrime",
-  "version": "v104-balance-enforcement",
+  "version": "v107-activity-below-contract (live; contracts unchanged from v104)",
   "network": "bscTestnet",
   "chainId": 97,
   "deployer": "0x038E767e1b35b5C1B657413B3B57698C136Bd393",
@@ -46,5 +46,17 @@
     "txHash": "0xa17eebe9ca22d1296e15cfb820758e468508c8525384f54aa6954b478b7c40d2",
     "gasUsed": "47840"
   },
-  "finalBalance": "0.0000200372"
+  "finalBalance": "0.0000200372",
+  "walletDropdown": {
+    "balances": "vUSD, shielded vUSD, tBNB gas in dropdown, auto-refresh",
+    "receive": "QR + full address + copy, BSC Testnet chain 97",
+    "send": "tBNB/vUSD validation, Max, wallet-signed, tx link",
+    "addVusd": "wallet_watchAsset vUSD",
+    "network": "Switch/add BSC Testnet",
+    "corners": "dropdown card slightly rounded 14px"
+  },
+  "activity": {
+    "position": "below Contracts live panel",
+    "cards": "one card per tx hash, newest first, pending updates in place to confirmed"
+  }
 }
