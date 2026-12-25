@@ -1,5 +1,5 @@
 // VeilPrime Quantum page: setup / balance / status / proof only.
-// Operations live on their own pages; global toggle in veil108-tx.js routes them.
+// Operations live on their own pages; Quantum Mode switch on this page; veil108-tx.js routes them.
 (function(){
 'use strict';
 var RPC='https://bsc-testnet-rpc.publicnode.com';
