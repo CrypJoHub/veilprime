@@ -16,3 +16,11 @@
 #q-tx a{color:#0052ff;font-family:"Roboto Mono",monospace;font-size:12px;word-break:break-all}
 #q-seed,#q-account,#q-recipient{font-family:"Roboto Mono",monospace;font-size:12px}
 @media(max-width:899px){.q-row{grid-template-columns:1fr 1fr}.q-info{width:20px;height:20px}}
+
+/* How it works — Quantum wiring (sample) */
+.diagram--quantum .diagram__rail{gap:34px}
+.diagram--quantum .diagram__station+.diagram__station:before{top:-15px}
+.how-limits{padding:48px var(--split);border-top:1px solid var(--rule);background:var(--bg)}
+.how-limits p{max-width:72ch;color:var(--body)}
+.how-limits .label{margin-bottom:16px}
+@media(max-width:899px){.diagram--quantum .diagram__rail{gap:30px}.how-limits{padding:40px 20px}}
