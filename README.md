@@ -42,6 +42,40 @@ transaction envelope is still ECDSA-signed by the gas payer (that key
 controls nothing), Hooke is pending on BSC mainnet, lost seed = lost
 account (no rotation/recovery yet), unaudited.
 
+## How it works — the full wiring
+
+Two locks: FHE hides the private numbers; Quantum Mode decides who may act.
+
+1. **Seed → ML-DSA-65 key.** Generate/import a 64-hex (32-byte) seed in the
+   browser; it creates the ML-DSA-65 keypair locally. The seed is the Quantum
+   private key — not a wallet seed phrase. Anyone with it controls the
+   account; lost seed = lost account, no recovery.
+2. **Deploy the Quantum account.** A normal ECDSA wallet pays deployment gas.
+   The account stores only `keccak256(publicKey)` immutably and has no ECDSA
+   owner, admin, upgrade or recovery path — the gas payer gets no authority.
+3. **Claim + shield.** Claim 100,000 test vUSD to the Quantum account and
+   shield into vault custody. Every action is signed in-browser over a digest
+   binding chain, account, action, amount, recipient, nonce and deadline.
+4. **Open with FHE cashflow.** Cashflow is FHE-encrypted for
+   (CreditEngineV2, Quantum account), so the Quantum account is the FHE actor.
+   The signature additionally binds collateral, the cashflow ciphertext handle
+   and `keccak256(proof)`. Collateral is capped by shielded balance; borrow is
+   capped at 75% LTV, enforced in the contracts.
+5. **Borrow / repay / unshield / send.** Each needs a fresh ML-DSA signature.
+   The nonce increments on success and the deadline expires, so signatures
+   cannot be replayed or redirected by the gas payer.
+6. **Verify at `0x71`.** The account staticcalls BSC testnet's Hooke/BEP-736
+   ML-DSA-65 precompile with `publicKey || digest || signature` (9,000 gas);
+   it returns 1/0. Wrong key, ECDSA-alone, replay, tampered amount and swapped
+   FHE proof revert before funds move.
+
+Scope/limits: Quantum Mode covers claim, shield, unshield, open, borrow,
+repay and send. Dark Pool, Policy and Receipts still use the normal wallet
+path. FHE is lattice-based (post-quantum hardness); shielded/collateral/debt
+enforcement amounts are plaintext mirrors. The outer transaction envelope is
+ECDSA-signed by the gas payer, who controls nothing. Hooke is live on BSC
+testnet, pending on mainnet. Unaudited.
+
 **v104 — balance enforcement.** The base currency is **Veil USD (vUSD)**,
 a faucet-minted test stable with no real value; **tBNB is gas only**, never
 collateral. Claim vUSD from the faucet (mints **100,000 vUSD** to your
@@ -155,7 +189,10 @@ npm run serve:frontend   # python3 -m http.server 4173 --directory frontend
 # open http://localhost:4173
 ```
 
-Connect an EVM wallet on BSC testnet (chain 97). Claim 100,000 vUSD from
+Connect an EVM wallet on BSC testnet (chain 97) for gas. For Quantum Mode,
+open the Quantum page, generate/import an ML-DSA seed, deploy your Quantum
+account, then claim/shield/open/borrow/repay with ML-DSA signatures (see
+"How it works" above). For the normal wallet path, claim 100,000 vUSD from
 the faucet on the Vault page, shield it, then open a position on Credit —
 collateral cannot exceed your shielded balance and borrowing cannot exceed
 75% LTV. Cashflow is FHE-encrypted in the browser before signing;
