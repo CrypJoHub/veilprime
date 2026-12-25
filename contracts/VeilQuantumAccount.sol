@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26;
+pragma solidity ^0.8.27;
 
-/// VeilPrime Quantum Mode — ML-DSA-65 smart account (BSC testnet, Hooke/BEP-736).
+/// VeilPrime Quantum Mode v3 — ML-DSA-65 smart account (BSC testnet, Hooke/BEP-736).
+/// v3 adds Dark Pool / Policy / Receipts / health / epoch actions. Every module
+/// contract sees this account as msg.sender, so state is recorded under the
+/// Quantum account exactly as a normal wallet's state is under its address.
 ///
 /// Authorization model:
 ///  - The ONLY authority over this account is an ML-DSA-65 (FIPS 204) key.
@@ -46,6 +49,20 @@ interface IVeilCredit {
     function openPosition(uint64 collateral, bytes32 cashflow, bytes calldata proof) external;
     function borrow(uint64 amount) external;
     function repay(uint64 amount) external;
+    function pokeHealth(address user) external;
+}
+interface IVeilPool {
+    function submitOrder(bytes32 price, bytes calldata p1, bytes32 qty, bytes calldata p2, bytes32 isBuy, bytes calldata p3) external;
+    function closeEpoch() external;
+}
+interface IVeilPolicy {
+    function setPolicy(bytes32 cap, bytes calldata proof, uint64 minHealthBps, address auditor) external;
+    function setAllowlist(address target, bool ok) external;
+    function revokeAuditor() external;
+    function checkSpend(address user, address target, bytes32 amt, bytes calldata proof) external returns (bytes32);
+}
+interface IVeilReceipt {
+    function issue(bytes32 actionHash, bytes32 disclosedHash) external returns (uint256);
 }
 
 contract VeilQuantumAccount {
@@ -57,12 +74,23 @@ contract VeilQuantumAccount {
     uint8 internal constant ACT_SEND_VUSD = 5;
     uint8 internal constant ACT_SEND_TBNB = 6;
     uint8 internal constant ACT_OPEN = 7;
+    uint8 internal constant ACT_CLOSE_EPOCH = 8;
+    uint8 internal constant ACT_HEALTH = 9;
+    uint8 internal constant ACT_POOL_ORDER = 10;
+    uint8 internal constant ACT_SET_POLICY = 11;
+    uint8 internal constant ACT_ALLOWLIST = 12;
+    uint8 internal constant ACT_REVOKE_AUDITOR = 13;
+    uint8 internal constant ACT_CHECK_SPEND = 14;
+    uint8 internal constant ACT_RECEIPT = 15;
 
     bytes32 public immutable ownerKeyHash;
     // VeilPrime BSC testnet contracts (chain 97), fixed for this sample.
     IVeilUSD internal constant vusd = IVeilUSD(0xA3CcF01f83Ba31cC62b3c03ccD10e5Dc406012A0);
     IVeilVault internal constant vault = IVeilVault(0x9042Cf442aA9e621CBE8B8239153D6F9A1f1347f);
     IVeilCredit internal constant credit = IVeilCredit(0xf1e5aAd27116034469F0957A65eA2eDD13549d44);
+    IVeilPool internal constant pool = IVeilPool(0x15B4d5E38Bd7B4d38b9D30DBFD17a4B95789c56A);
+    IVeilPolicy internal constant policy = IVeilPolicy(0x2194eAC7D5585630Af44B3d9d4851926f38846C3);
+    IVeilReceipt internal constant receipt = IVeilReceipt(0xc0DB6771De5b944868173a7b7AF52F3a31d8FCB0);
 
     uint256 public nonce;
 
@@ -147,7 +175,7 @@ contract VeilQuantumAccount {
         bytes calldata signature
     ) external {
         if (block.timestamp > deadline) revert Expired();
-        if (action > ACT_SEND_TBNB) revert BadAction();
+        if (action > ACT_HEALTH) revert BadAction();
         if (!_verifyDigest(_digest(action, amount, recipient, nonce, deadline), publicKey, signature)) {
             revert BadSignature();
         }
@@ -171,10 +199,14 @@ contract VeilQuantumAccount {
         } else if (action == ACT_SEND_VUSD) {
             if (recipient == address(0)) revert ZeroRecipient();
             if (!vusd.transfer(recipient, amount)) revert TransferFailed();
-        } else {
+        } else if (action == ACT_SEND_TBNB) {
             if (recipient == address(0)) revert ZeroRecipient();
             (bool sent, ) = recipient.call{value: amount}("");
             if (!sent) revert TransferFailed();
+        } else if (action == ACT_CLOSE_EPOCH) {
+            pool.closeEpoch();
+        } else {
+            credit.pokeHealth(address(this));
         }
 
     }
@@ -200,5 +232,68 @@ contract VeilQuantumAccount {
 
         credit.openPosition(collateral, cashflow, proof);
 
+    }
+
+    function _digestPayload(uint8 action, bytes32 payloadHash, uint256 nonce_, uint256 deadline)
+        internal view returns (bytes32)
+    {
+        return keccak256(abi.encodePacked(
+            "VeilPrimeQuantum", block.chainid, address(this), action,
+            payloadHash, nonce_, deadline));
+    }
+    function _authorize(uint8 action, bytes32 payloadHash, uint256 deadline,
+        bytes calldata publicKey, bytes calldata signature) internal {
+        if (block.timestamp > deadline) revert Expired();
+        if (!_verifyDigest(_digestPayload(action, payloadHash, nonce, deadline), publicKey, signature))
+            revert BadSignature();
+        nonce += 1;
+    }
+
+    /// Dark Pool sealed order. FHE proofs generated for (DarkPoolAuction, this account);
+    /// signature binds every handle and proof hash.
+    function executePoolOrder(bytes32 price, bytes calldata p1, bytes32 qty, bytes calldata p2,
+        bytes32 isBuy, bytes calldata p3, uint256 deadline,
+        bytes calldata publicKey, bytes calldata signature) external {
+        _authorize(ACT_POOL_ORDER, keccak256(abi.encodePacked(
+            address(pool), price, keccak256(p1), qty, keccak256(p2), isBuy, keccak256(p3))),
+            deadline, publicKey, signature);
+        pool.submitOrder(price, p1, qty, p2, isBuy, p3);
+    }
+
+    /// Policy save. FHE cap proof generated for (PolicyRegistry, this account).
+    function executeSetPolicy(bytes32 cap, bytes calldata proof, uint64 minHealthBps,
+        address auditor, uint256 deadline, bytes calldata publicKey, bytes calldata signature) external {
+        _authorize(ACT_SET_POLICY, keccak256(abi.encodePacked(
+            address(policy), cap, keccak256(proof), minHealthBps, auditor)),
+            deadline, publicKey, signature);
+        policy.setPolicy(cap, proof, minHealthBps, auditor);
+    }
+    function executeAllowlist(address target, bool ok, uint256 deadline,
+        bytes calldata publicKey, bytes calldata signature) external {
+        _authorize(ACT_ALLOWLIST, keccak256(abi.encodePacked(address(policy), target, ok)),
+            deadline, publicKey, signature);
+        policy.setAllowlist(target, ok);
+    }
+    function executeRevokeAuditor(uint256 deadline,
+        bytes calldata publicKey, bytes calldata signature) external {
+        _authorize(ACT_REVOKE_AUDITOR, keccak256(abi.encodePacked(address(policy))),
+            deadline, publicKey, signature);
+        policy.revokeAuditor();
+    }
+    /// Pre-flight spend check for this account's policy. FHE amount proof
+    /// generated for (PolicyRegistry, this account).
+    function executeCheckSpend(address target, bytes32 amt, bytes calldata proof,
+        uint256 deadline, bytes calldata publicKey, bytes calldata signature) external {
+        _authorize(ACT_CHECK_SPEND, keccak256(abi.encodePacked(
+            address(policy), target, amt, keccak256(proof))),
+            deadline, publicKey, signature);
+        policy.checkSpend(address(this), target, amt, proof);
+    }
+    function executeReceipt(bytes32 actionHash, bytes32 disclosedHash, uint256 deadline,
+        bytes calldata publicKey, bytes calldata signature) external {
+        _authorize(ACT_RECEIPT, keccak256(abi.encodePacked(
+            address(receipt), actionHash, disclosedHash)),
+            deadline, publicKey, signature);
+        receipt.issue(actionHash, disclosedHash);
     }
 }
