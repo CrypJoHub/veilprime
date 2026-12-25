@@ -31,7 +31,7 @@ Two locks: FHE hides the private numbers; Quantum Mode decides who may act.
    The signature additionally binds collateral, the cashflow ciphertext handle
    and `keccak256(proof)`. Collateral is capped by shielded balance; borrow is
    capped at 75% LTV, enforced in the contracts.
-5. **Every module, same controls.** One Quantum Mode button on the Quantum page switches all existing page controls. Quantum ON: borrow, repay, unshield, send, Dark Pool sealed order/epoch close, Policy save/allowlist/revoke/pre-flight and Receipts issue/export each need a fresh ML-DSA signature. Quantum OFF: the same controls act as the normal wallet. The Quantum page is setup, balance, status and proof only.
+5. **Every module, same controls.** The Quantum Mode switch in the wallet dropdown (mirrored by the button on the Quantum page) switches all existing page controls. Quantum ON: borrow, repay, unshield, send, Dark Pool sealed order/epoch close, Policy save/allowlist/revoke/pre-flight and Receipts issue/export each need a fresh ML-DSA signature. Quantum OFF: the same controls act as the normal wallet. The Quantum page is setup, balance, status and proof only.
    The nonce increments on success and the deadline expires, so signatures
    cannot be replayed or redirected by the gas payer.
 6. **Verify at `0x71`.** The account staticcalls BSC testnet's Hooke/BEP-736
@@ -104,7 +104,7 @@ wrong-key reverting transaction. Deployment record with all hashes:
 
 ## Global Quantum Mode v3 real proof (25 Dec 2026)
 
-One Quantum Mode button on the Quantum page switches every existing control between normal wallet and
+The Quantum Mode switch in the wallet dropdown (mirrored by the button on the Quantum page) switches every existing control between normal wallet and
 Quantum account; Quantum page is setup/balance/status/proof only. v3 account
 `0xE5CBc9B69633377C9Bc381262bDede7BAdc1DD48` passed 17/17 real BSC testnet checks. Transactions:
 - deploy: https://testnet.bscscan.com/tx/0x5eef786c9dc858e62aadc052754041e3a60f6c9e84abba44e1c3219931d69b3c
