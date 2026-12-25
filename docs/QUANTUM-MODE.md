@@ -12,6 +12,40 @@ closes it: a smart account that only moves funds with an ML-DSA-65
 Hooke/BEP-736 precompile at `0x71` (9,000 gas, live on Chapel since
 2026-12-21). A normal ECDSA wallet only pays gas; it has no authority.
 
+## How it works — step by step
+
+Two locks: FHE hides the private numbers; Quantum Mode decides who may act.
+
+1. **Seed → ML-DSA-65 key.** Generate/import a 64-hex (32-byte) seed in the
+   browser; it creates the ML-DSA-65 keypair locally. The seed is the Quantum
+   private key — not a wallet seed phrase. Anyone with it controls the
+   account; lost seed = lost account, no recovery.
+2. **Deploy the Quantum account.** A normal ECDSA wallet pays deployment gas.
+   The account stores only `keccak256(publicKey)` immutably and has no ECDSA
+   owner, admin, upgrade or recovery path — the gas payer gets no authority.
+3. **Claim + shield.** Claim 100,000 test vUSD to the Quantum account and
+   shield into vault custody. Every action is signed in-browser over a digest
+   binding chain, account, action, amount, recipient, nonce and deadline.
+4. **Open with FHE cashflow.** Cashflow is FHE-encrypted for
+   (CreditEngineV2, Quantum account), so the Quantum account is the FHE actor.
+   The signature additionally binds collateral, the cashflow ciphertext handle
+   and `keccak256(proof)`. Collateral is capped by shielded balance; borrow is
+   capped at 75% LTV, enforced in the contracts.
+5. **Borrow / repay / unshield / send.** Each needs a fresh ML-DSA signature.
+   The nonce increments on success and the deadline expires, so signatures
+   cannot be replayed or redirected by the gas payer.
+6. **Verify at `0x71`.** The account staticcalls BSC testnet's Hooke/BEP-736
+   ML-DSA-65 precompile with `publicKey || digest || signature` (9,000 gas);
+   it returns 1/0. Wrong key, ECDSA-alone, replay, tampered amount and swapped
+   FHE proof revert before funds move.
+
+Scope/limits: Quantum Mode covers claim, shield, unshield, open, borrow,
+repay and send. Dark Pool, Policy and Receipts still use the normal wallet
+path. FHE is lattice-based (post-quantum hardness); shielded/collateral/debt
+enforcement amounts are plaintext mirrors. The outer transaction envelope is
+ECDSA-signed by the gas payer, who controls nothing. Hooke is live on BSC
+testnet, pending on mainnet. Unaudited.
+
 ## Design
 
 - Immutable owner-key hash; **no ECDSA owner, admin, upgrade, or recovery**
@@ -51,7 +85,7 @@ proved PQ claim 100,000 vUSD, shield, and unshield, including a real
 wrong-key reverting transaction. Deployment record with all hashes:
 [`deployment.json`](../deployment.json) (`quantumMode` section).
 
-## Honest limits
+## Limits
 
 - Outer transaction envelope is ECDSA-signed by the gas payer; that key
   controls nothing. BSC mainnet Hooke activation is pending — testnet-only
