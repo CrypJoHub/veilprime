@@ -24,3 +24,16 @@
 .how-limits p{max-width:72ch;color:var(--body)}
 .how-limits .label{margin-bottom:16px}
 @media(max-width:899px){.diagram--quantum .diagram__rail{gap:30px}.how-limits{padding:40px 20px}}
+
+/* Global Quantum toggle */
+.q-toggle{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:8px 12px;border:1.5px solid #0052ff;border-radius:999px;background:#fff;color:#0052ff;font:700 11px/1 "Roboto Mono",monospace;letter-spacing:.04em;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.q-toggle-dot{width:9px;height:9px;border-radius:50%;border:2px solid #0052ff;background:#fff;flex:none}
+.q-toggle.on{background:#0052ff;color:#fff}
+.q-toggle.on .q-toggle-dot{background:#fff;border-color:#fff}
+.q-identity{margin-top:16px;display:inline-block;max-width:100%;padding:8px 11px;border:1px solid rgba(0,82,255,.35);background:rgba(255,255,255,.82);color:#0a1f44;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+body.quantum-on .q-identity{border-color:#0052ff;box-shadow:inset 3px 0 0 #0052ff}
+.q-modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,18,46,.55)}
+.q-modal-card{width:min(520px,100%);background:#fff;color:#0a1f44;border:1px solid #d3def5;padding:22px;box-shadow:0 24px 70px rgba(0,20,60,.35)}
+.q-modal-card h2{margin:0 0 10px}.q-modal-card label{display:block;margin:14px 0 6px}
+.q-modal-status{min-height:20px;color:#b42318;font-size:13px}
+@media(max-width:899px){.q-toggle{min-height:36px;padding:7px 9px;font-size:10px}.site-header__actions{gap:6px}.net{display:none}}

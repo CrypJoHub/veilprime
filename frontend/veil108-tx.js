@@ -39,6 +39,8 @@ const ABI={
 const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let lib=null,provider=null,signer=null,account=null,fhe=null,busy=false;
+let qMode=false,qAccount=null,qKp=null,qBusy=false;try{qMode=localStorage.getItem('veilprime-quantum-mode')==='on';qAccount=localStorage.getItem('veilprime-quantum-account');if(!/^0x[0-9a-fA-F]{40}$/.test(qAccount||''))qAccount=null;const ss=sessionStorage.getItem('veilprime-quantum-seed-session');if(ss&&/^[0-9a-fA-F]{64}$/.test(ss)&&window.ml_dsa65)qKp=window.ml_dsa65.keygen(Uint8Array.from(ss.match(/../g).map(h=>parseInt(h,16))))}catch(e){}
+const actorAddress=()=>qMode?qAccount:account;
 const dismissToast=()=>{const t=$('#toast');if(t){t.classList.remove('show','on');clearTimeout(t._h)}};
 const toast=m=>{const t=$('#toast');if(t){t.textContent=m;t.classList.add('show','on');clearTimeout(t._h);t._h=setTimeout(dismissToast,String(m).length>90?6000:4000)}};
 /* v108: one card per tx hash, newest first. The pending card updates
@@ -124,8 +126,8 @@ function validateSend(asset,toRaw,amountRaw,bal){
  const to=String(toRaw||'').trim();
  if(!isAddr(to))return{ok:false,error:'Recipient is not a valid wallet address. Check it and try again. Nothing was sent.'};
  if(/^0x0+$/.test(to))return{ok:false,error:'Recipient is the zero address. Nothing was sent.'};
- if(account&&to.toLowerCase()===account.toLowerCase())
-  return{ok:false,error:'That is your own address. Enter the recipient wallet instead. Nothing was sent.'};
+ const selfAddr=actorAddress();if(selfAddr&&to.toLowerCase()===selfAddr.toLowerCase())
+  return{ok:false,error:'That is the active '+(qMode?'Quantum account':'wallet')+' address. Enter the recipient instead. Nothing was sent.'};
  if(asset==='vUSD'){
   const raw=String(amountRaw||'').trim().replace(/,/g,'');
   if(!/^\d+$/.test(raw)||BigInt(raw)<=0n)
@@ -185,7 +187,8 @@ async function walletSend(){
  ddStatus(label+': confirm in your wallet…');
  const r=await send(label,()=>ddAsset==='vUSD'
    ?contract('Token',1).transfer(v.to,v.amountVusd)
-   :signer.sendTransaction({to:v.to,value:v.amountWei}));
+   :signer.sendTransaction({to:v.to,value:v.amountWei}),
+   {kind:'core',action:ddAsset==='vUSD'?5:6,amount:ddAsset==='vUSD'?v.amountVusd:v.amountWei,recipient:v.to});
  ddStatus(label+' confirmed on BSC Testnet.',r.hash);
  amtEl.value='';await refreshDropdownBalances();refreshBalance()}
 
@@ -197,11 +200,11 @@ function toggleWalletMenu(){if(walletMenu){closeWalletMenu();return}
  walletMenu=document.createElement('div');walletMenu.className='wallet-menu';walletMenu.setAttribute('role','menu');
  walletMenu.innerHTML=
   '<div data-dd-view="main">'+
-  '<div class="wallet-menu-head"><span>Connected wallet</span><b class="mono">'+trunc(account)+'</b><small data-dd-network>BSC Testnet (chain 97)</small></div>'+
+  '<div class="wallet-menu-head"><span>'+(qMode?'Quantum account · wallet pays gas':'Connected wallet')+'</span><b class="mono">'+trunc(actorAddress()||account)+'</b><small data-dd-network>'+(qMode?'Gas payer '+trunc(account)+' · ':'')+'BSC Testnet (chain 97)</small></div>'+
   '<div class="wallet-menu-balances">'+
   '<div class="wallet-menu-row"><span>vUSD balance</span><b class="mono" data-dd-vusd>reading…</b></div>'+
   '<div class="wallet-menu-row"><span>Shielded vUSD</span><b class="mono" data-dd-shielded>reading…</b></div>'+
-  '<div class="wallet-menu-row"><span>tBNB (gas)</span><b class="mono" data-dd-tbnb>reading…</b></div></div>'+
+  '<div class="wallet-menu-row"><span>'+(qMode?'tBNB in Quantum account':'tBNB (gas)')+'</span><b class="mono" data-dd-tbnb>reading…</b></div></div>'+
   '<button type="button" class="wallet-menu-item" data-wallet-switch style="display:none">Switch / add BSC Testnet</button>'+
   '<div class="wallet-menu-actions">'+
   '<button type="button" class="wallet-menu-item wallet-send-btn" data-dd-goto-send>Send</button>'+
@@ -241,8 +244,8 @@ function toggleWalletMenu(){if(walletMenu){closeWalletMenu();return}
   const to=walletMenu.querySelector('[data-send-to]');if(to)to.focus()};
  walletMenu.querySelector('[data-dd-back]').onclick=()=>show('main');
  walletMenu.querySelector('[data-wallet-receive]').onclick=async()=>{
-  const ok=await copyText(account);
-  ddStatus(ok?'Address copied':'Copy failed — your address is '+account)};
+  const recv=actorAddress()||account;const ok=await copyText(recv);
+  ddStatus(ok?(qMode?'Quantum account address copied':'Address copied'):'Copy failed — address is '+recv)};
  walletMenu.querySelectorAll('[data-send-asset]').forEach(b=>b.onclick=()=>{
   ddAsset=b.dataset.sendAsset;
   walletMenu.querySelectorAll('[data-send-asset]').forEach(x=>x.classList.toggle('on',x===b));
@@ -356,14 +359,16 @@ async function encrypt(contract,values){
  const c=await fheClient();const t0=Date.now();
  setStatus('Encrypting in your browser via Zama FHE. This can take about 40 seconds. Your wallet prompt comes after encryption, keep this tab open.');
  const tick=setInterval(()=>{const e=$('#tx-status');if(e)e.textContent='Still encrypting in your browser… '+Math.round((Date.now()-t0)/1000)+'s elapsed. Wallet prompt comes after encryption, keep this tab open.'},5000);
- try{return await c.encryptValues({contractAddress:contract,userAddress:account,values})}
+ try{return await c.encryptValues({contractAddress:contract,userAddress:actorAddress(),values})}
  finally{clearInterval(tick)}}
 const u64=v=>({type:'uint64',value:BigInt(Math.round(v))});
 const bool=v=>({type:'bool',value:!!v});
-async function send(label,fn){
+async function send(label,fn,qspec){
  if(busy)throw new Error('A transaction is already in progress.');
- busy=true;try{await ensure();setStatus(label+': confirm in your wallet…');
-  const tx=await fn();logTx(label,tx.hash,'pending');setStatus(label+' submitted, waiting for confirmation…');
+ busy=true;try{await ensure();
+  if(qMode&&!qspec)throw new Error('Quantum Mode is on but this action has no Quantum route. Nothing was sent.');
+  setStatus(qMode?label+': signing with ML-DSA-65, wallet only pays gas…':label+': confirm in your wallet…');
+  const tx=qMode?await qSend(qspec,label):await fn();logTx(label,tx.hash,'pending');setStatus(label+' submitted, waiting for confirmation…');
   const r=await tx.wait();if(r.status!==1)throw new Error(label+' reverted on-chain.');
   logTx(label,tx.hash,'confirmed');setStatus(label+' confirmed on BSC testnet.');refreshBalance();
   document.dispatchEvent(new CustomEvent('veil-tx',{detail:{label,hash:tx.hash}}));return r}
@@ -391,7 +396,7 @@ function guard(fn){return async()=>{try{await fn()}catch(e){
   :'Something went wrong and nothing was confirmed. '+m.slice(0,160);
  setStatus(friendly);console.error(e)}}}
 // ---- precondition guards (v98): never send a tx that will revert ----
-async function hasPosition(){await ensure();const pos=await contract('Credit').positionHandles(account);return !!pos[3]}
+async function hasPosition(){await ensure();const pos=await contract('Credit').positionHandles(actorAddress());return !!pos[3]}
 async function requirePosition(){
  if(await hasPosition())return true;
  setStatus('No credit position yet. Open a position first.');
@@ -402,7 +407,7 @@ async function requirePosition(){
  else if(page!=='credit'){redirectWithStatus('credit.html','No credit position yet. Open a position first.')}
  return false}
 async function requirePolicy(){
- await ensure();const pol=await contract('Policy').policyOf(account);
+ await ensure();const pol=await contract('Policy').policyOf(actorAddress());
  if(pol[2])return true;
  setStatus('No policy yet. Save a policy first.');
  if(page!=='policy')redirectWithStatus('policy.html','No policy yet. Save a policy first.');
@@ -425,14 +430,27 @@ document.addEventListener('veil-tx',()=>refreshPositionState());
 const fmtV=n=>Number(n).toLocaleString('en-US')+' vUSD';
 async function readBalances(){
  await ensure();
+ const actor=actorAddress();
  const [walletV,shielded,pos,maxB]=await Promise.all([
-  contract('Token').balanceOf(account),contract('Vault').shieldedBalanceOf(account),
-  contract('Credit').positionPlain(account),contract('Credit').maxBorrow(account)]);
+  contract('Token').balanceOf(actor),contract('Vault').shieldedBalanceOf(actor),
+  contract('Credit').positionPlain(actor),contract('Credit').maxBorrow(actor)]);
  return{walletV:Number(walletV),shielded:Number(shielded),
   coll:Number(pos[0]),debt:Number(pos[1]),exists:!!pos[2],maxBorrow:Number(maxB)}}
+function paintBalances(b){const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
+ set('[data-vusd-wallet]',fmtV(b.walletV));set('[data-vusd-shielded]',fmtV(b.shielded));
+ set('[data-pos-coll]',b.exists?fmtV(b.coll):'no position');
+ set('[data-pos-debt]',b.exists?fmtV(b.debt):'no position');
+ set('[data-max-borrow]',b.exists?fmtV(b.maxBorrow):'no position')}
+async function readBalancesActor(actor){await loadLib();const rp=provider||new lib.JsonRpcProvider('https://bsc-testnet-rpc.publicnode.com',97);
+ const mk=(n)=>new lib.Contract(C[n],ABI[n],rp);
+ const [walletV,shielded,pos,maxB]=await Promise.all([mk('Token').balanceOf(actor),mk('Vault').shieldedBalanceOf(actor),mk('Credit').positionPlain(actor),mk('Credit').maxBorrow(actor)]);
+ return{walletV:Number(walletV),shielded:Number(shielded),coll:Number(pos[0]),debt:Number(pos[1]),exists:!!pos[2],maxBorrow:Number(maxB)}}
 async function refreshBalances(){
+ updateModeUI();
+ if(qMode&&qAccount&&!account){try{await loadLib();provider=provider||new lib.JsonRpcProvider('https://bsc-testnet-rpc.publicnode.com',97);
+  const b=await readBalancesActor(qAccount);paintBalances(b);return}catch(e){}}
  if(!account)return;
- try{if(walletBal!==null&&walletBal!==undefined){const e=walletMenu.querySelector('[data-dd-tbnb]');if(e)e.textContent=fmtBal(walletBal)||'0 tBNB'}
+ try{if(walletBal!==null&&walletBal!==undefined&&walletMenu){const e=walletMenu.querySelector('[data-dd-tbnb]');if(e)e.textContent=fmtBal(walletBal)||'0 tBNB'}
   const b=await readBalances();
   const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
   set('[data-vusd-wallet]',fmtV(b.walletV));set('[data-vusd-shielded]',fmtV(b.shielded));
@@ -446,7 +464,7 @@ async function refreshDropdownBalances(){
   ddState.vusd=b.walletV;ddState.shielded=b.shielded;
   if(window.ethereum&&window.ethereum.request){
    const[hex,gp]=await Promise.all([
-    window.ethereum.request({method:'eth_getBalance',params:[account,'latest']}),
+    window.ethereum.request({method:'eth_getBalance',params:[actorAddress()||account,'latest']}),
     window.ethereum.request({method:'eth_gasPrice',params:[]}).catch(()=>null)]);
    walletBal=BigInt(hex);ddState.tbnbWei=walletBal;
    if(gp)ddState.gasPriceWei=BigInt(gp)}
@@ -458,28 +476,229 @@ async function refreshDropdownBalances(){
 document.addEventListener('veil-wallet-connected',()=>{refreshBalances();refreshDropdownBalances()});
 document.addEventListener('veil-tx',()=>{refreshBalances();refreshDropdownBalances()});
 setInterval(()=>{if(account){refreshBalances();refreshDropdownBalances()}},15000);
+
+// ---- Global Quantum Mode toggle (v3 account) ----
+// One toggle site-wide. OFF: existing controls act as connected wallet (ECDSA).
+// ON: same controls act as Quantum account; ML-DSA-65 authorizes, wallet pays gas.
+// Seed is memory-only (never localStorage). Mode + account address persist.
+const Q_BYTECODE='0x60a034607257601f6117f838819003918201601f19168301916001600160401b0383118484101760765780849260209460405283398101031260725751801560635760805260405161176d908161008b8239608051818181610393015261165d0152f35b63d27b444360e01b5f5260045ffd5b5f80fd5b634e487b7160e01b5f52604160045260245ffdfe6080604052600436101561001a575b3615610018575f80fd5b005b5f5f3560e01c80630188b561146112ca5780635a04bd9c146110c5578063792ef48314610f0b57806381c0332f14610938578063980537d814610770578063a070c579146105f9578063ab8de135146103d3578063affed0e0146103b6578063c01bc2211461037b5763d744ecec14610093575061000e565b346103235761012036600319011261032357600435906024356001600160401b038111610377576100c89036906004016114f5565b6064356001600160401b038111610373576100e79036906004016114f5565b9190946084359560a4356001600160401b03811161036f5761010d9036906004016114f5565b60c435989160e4356001600160401b03811161036b576101319036906004016114f5565b610104356001600160401b038111610367578a918d898c61017761016761015d8f9736906004016114f5565b9890973691611588565b602081519101209136908d611588565b60208151910120610189368b8b611588565b6020815191012090604051926020840194730ada6af1c5ebda69c5ce986dfe8bd25cabc4e2b560611b865260348501526054840152604435607484015260948301528a60b483015260d482015260d481526101e560f482611538565b519020904211610358578d549e8f906040519160208301936f5665696c5072696d655175616e74756d60801b85524660308501523060601b6050850152600560f91b60648501526065840152608583015260a582015260a5815261024a60c582611538565b5190209361025794611634565b156103495760018a01809a1161033557889989557315b4d5e38bd7b4d38b9d30dbfd17a4b95789c56a3b15610331576102d46102eb948a986102ba6040519b8c9a8b9a6366922cb560e11b8c5260048c015260c060248c015260c48b01916115be565b9160443560448a01526003198984030160648a01526115be565b9260848601526003198584030160a48601526115be565b0381837315b4d5e38bd7b4d38b9d30dbfd17a4b95789c56a5af18015610326576103125750f35b8161031c91611538565b6103235780f35b80fd5b6040513d84823e3d90fd5b8880fd5b634e487b7160e01b89526011600452602489fd5b635cd5d23360e01b8952600489fd5b630407b05b60e31b8e5260048efd5b8b80fd5b8980fd5b8680fd5b8380fd5b5080fd5b503461032357806003193601126103235760206040517f00000000000000000000000000000000000000000000000000000000000000008152f35b503461032357806003193601126103235760209054604051908152f35b50346103235760c0366003190112610323576103ed611522565b6024356044356001600160401b0381116103735761040f9036906004016114f5565b92906064356084356001600160401b03811161036f576104339036906004016114f5565b9060a4356001600160401b038111610331576104539036906004016114f5565b929091610461368a88611588565b6020815191012060405160208101915f5160206117185f395f51905f5260601b83526001600160601b03198a60601b1660348301528a60488301526068820152606881526104b0608882611538565b5190208542116105ea5790610524949392918b54966040519060208201926f5665696c5072696d655175616e74756d60801b84524660308401523060601b6050840152600760f91b6064840152606583015288608583015260a582015260a5815261051c60c582611538565b519020611634565b156105db57600181018091116105c757855560405163430281b960e11b81523060048201526001600160a01b039092166024830152604482019290925260806064820152916020918391829161057e9160848401916115be565b0381855f5160206117185f395f51905f525af180156103265761059f575080f35b602090813d83116105c0575b6105b58183611538565b810103126103235780f35b503d6105ab565b634e487b7160e01b86526011600452602486fd5b635cd5d23360e01b8652600486fd5b630407b05b60e31b8b5260048bfd5b503461032357606036600319011261032357600435906024356001600160401b0381116103775761062e9036906004016114f5565b6044939193356001600160401b038111610373576106509036906004016114f5565b9160405160208101905f5160206117185f395f51905f5260601b82526014815261067b603482611538565b519020958442116107615785966106e6959654966040519060208201926f5665696c5072696d655175616e74756d60801b84524660308401523060601b6050840152600d60f81b6064840152606583015288608583015260a582015260a5815261051c60c582611538565b15610752576001810180911161073e5781555f5160206117185f395f51905f523b1561032357604051637854273560e11b815281908181600481835f5160206117185f395f51905f525af18015610326576103125750f35b634e487b7160e01b82526011600452602482fd5b635cd5d23360e01b8252600482fd5b630407b05b60e31b8652600486fd5b50346103235760a03660031901126103235761078a611522565b906024359182151580930361037757604435926064356001600160401b038111610373576107bc9036906004016114f5565b906084356001600160401b038111610934576107dc9036906004016114f5565b92909160405160208101905f5160206117185f395f51905f5260601b82526001600160601b03198860601b1660348201528660f81b604882015260298152610825604982611538565b5190208842116109255790610891949392918854996040519060208201926f5665696c5072696d655175616e74756d60801b84524660308401523060601b6050840152600360fa1b606484015260658301528b608583015260a582015260a5815261051c60c582611538565b15610916576001840180941161090257829383555f5160206117185f395f51905f523b156108fe57604051631624a4ff60e31b81526001600160a01b03909216600483015260248201528181604481835f5160206117185f395f51905f525af18015610326576103125750f35b5050fd5b634e487b7160e01b83526011600452602483fd5b635cd5d23360e01b8352600483fd5b630407b05b60e31b8852600488fd5b8580fd5b50346103235760c03660031901126103235760043560ff8116808203610f07576024356001600160401b03811691828203610f03576044356001600160a01b0381169490929085840361036f57606435916084356001600160401b038111610331576109a89036906004016114f5565b9060a4356001600160401b038111610eff576109c89036906004016114f5565b949093864211610ef05760098811610ee15790610a6595949392918c54976040519160208301936f5665696c5072696d655175616e74756d60801b85524660308501523060601b605085015260ff60f81b9060f81b1660648401526001600160401b0360c01b9060c01b1660658301526001600160601b03198b60601b16606d83015288608183015260a182015260a1815261051c60c182611538565b156105db57600181018091116105c757855580610aed575050505073a3ccf01f83ba31cc62b3c03ccd10e5dc406012a03b156103235760405163de5f72fd60e01b8152819081816004818373a3ccf01f83ba31cc62b3c03ccd10e5dc406012a05af1801561032657610ad8575b50505b80f35b81610ae291611538565b61032357805f610ad2565b60018103610c1657505080915015610c075760405163095ea7b360e01b8152739042cf442aa9e621cbe8b8239153d6f9a1f1347f6004820152602481018290526020816044818673a3ccf01f83ba31cc62b3c03ccd10e5dc406012a05af1908115610bfc578391610bcd575b5015610bbe578190739042cf442aa9e621cbe8b8239153d6f9a1f1347f3b15610bbb57604051906314590d9760e31b82526004820152818160248183739042cf442aa9e621cbe8b8239153d6f9a1f1347f5af1801561032657610ad857505080f35b50fd5b6312171d8360e31b8252600482fd5b610bef915060203d602011610bf5575b610be78183611538565b81019061161c565b5f610b59565b503d610bdd565b6040513d85823e3d90fd5b631f2a200560e01b8252600482fd5b60028103610c8457505080915015610c07578190739042cf442aa9e621cbe8b8239153d6f9a1f1347f3b15610bbb576040519063a52d4ec360e01b82526004820152818160248183739042cf442aa9e621cbe8b8239153d6f9a1f1347f5af1801561032657610ad857505080f35b60038103610cf257505080915015610c0757819073f1e5aad27116034469f0957a65ea2edd13549d443b15610bbb576040519063830c408d60e01b8252600482015281816024818373f1e5aad27116034469f0957a65ea2edd13549d445af1801561032657610ad857505080f35b60048103610d6057505080915015610c0757819073f1e5aad27116034469f0957a65ea2edd13549d443b15610bbb576040519063e110b71960e01b8252600482015281816024818373f1e5aad27116034469f0957a65ea2edd13549d445af1801561032657610ad857505080f35b60058103610df75750508115610de8576040519163a9059cbb60e01b8352600483015260248201526020816044818573a3ccf01f83ba31cc62b3c03ccd10e5dc406012a05af1908115610326578291610dc9575b50610ad5575b6312171d8360e31b8152600490fd5b610de2915060203d602011610bf557610be78183611538565b5f610db4565b63d27b444360e01b8352600483fd5b9192909160068103610e22575015610de8578280809381935af1610e196115ed565b5015610dba5780f35b600814159250610e85915050577315b4d5e38bd7b4d38b9d30dbfd17a4b95789c56a3b15610323576040516319babe5960e31b815281908181600481837315b4d5e38bd7b4d38b9d30dbfd17a4b95789c56a5af1801561032657610ad857505080f35b73f1e5aad27116034469f0957a65ea2edd13549d443b156103235760405163ca0b89cd60e01b8152306004820152819081816024818373f1e5aad27116034469f0957a65ea2edd13549d445af1801561032657610ad857505080f35b6355cfbc4f60e01b8c5260048cfd5b630407b05b60e31b8c5260048cfd5b8a80fd5b8480fd5b8280fd5b50346103235760a0366003190112610323576004356024356044356064356001600160401b038111610f0357610f459036906004016114f5565b906084356001600160401b03811161036f57610f659036906004016114f5565b9290916040516020810190730c0db6771de5b944868173a7b7af52f3a31d8fcb60641b825288603482015287605482015260548152610fa5607482611538565b5190208542116110b65790611011949392918954966040519060208201926f5665696c5072696d655175616e74756d60801b84524660308401523060601b6050840152600f60f81b6064840152606583015288608583015260a582015260a5815261051c60c582611538565b156110a757600181018091116110935783556040519163c359febb60e01b8352600483015260248201526020816044818573c0db6771de5b944868173a7b7af52f3a31d8fcb05af1801561032657611067575080f35b6110889060203d60201161108c575b6110808183611538565b8101906115de565b5080f35b503d611076565b634e487b7160e01b84526011600452602484fd5b635cd5d23360e01b8452600484fd5b630407b05b60e31b8952600489fd5b50346103235760e036600319011261032357600435906024356001600160401b038111610377576110fa9036906004016114f5565b92604435936001600160401b03851691828603610f03576064356001600160a01b038116939084810361036f576084359760a4356001600160401b0381116103315761114a9036906004016114f5565b9060c4356001600160401b038111610eff5761116a9036906004016114f5565b949093611178368a8d611588565b60208151910120916040519160208301935f5160206117185f395f51905f5260601b85528a603485015260548401526001600160401b0360c01b9060c01b1660748301526001600160601b03199060601b16607c820152607081526111de609082611538565b5190208b42116105ea579061124a949392918b54809d6040519160208301936f5665696c5072696d655175616e74756d60801b85524660308501523060601b6050850152600b60f81b60648501526065840152608583015260a582015260a5815261051c60c582611538565b156105db57600187018097116105c757859686555f5160206117185f395f51905f523b1561093457859361129f6040519687958695630a879ed360e41b875260048701526080602487015260848601916115be565b91604484015260648301520381835f5160206117185f395f51905f525af18015610326576103125750f35b50346114b05760c03660031901126114b0576004356001600160401b038116908181036114b0576024356044356001600160401b0381116114b0576113139036906004016114f5565b939092606435906084356001600160401b0381116114b0576113399036906004016114f5565b9060a4356001600160401b0381116114b0576113599036906004016114f5565b9290918542116114e65786156114d75761141294611378368c8c611588565b602081519101205f54976040519160208301936f5665696c5072696d655175616e74756d60801b85524660308501523060601b6050850152600760f81b60648501526001600160401b0360c01b9060c01b166065840152733c796ab49c4580d11a7c255e997a8bb744d5275160621b606d8401528b608184015260a18301528860c183015260e182015260e1815261051c61010182611538565b156114c857600181018091116114b4575f5573f1e5aad27116034469f0957a65ea2edd13549d443b156114b0576114715f936040519586948594630139d66360e41b8652600486015260248501526060604485015260648401916115be565b03818373f1e5aad27116034469f0957a65ea2edd13549d445af180156114a557611499575080f35b61001891505f90611538565b6040513d5f823e3d90fd5b5f80fd5b634e487b7160e01b5f52601160045260245ffd5b635cd5d23360e01b5f5260045ffd5b631f2a200560e01b5f5260045ffd5b630407b05b60e31b5f5260045ffd5b9181601f840112156114b0578235916001600160401b0383116114b057602083818601950101116114b057565b600435906001600160a01b03821682036114b057565b90601f801991011681019081106001600160401b0382111761155957604052565b634e487b7160e01b5f52604160045260245ffd5b6001600160401b03811161155957601f01601f191660200190565b9291926115948261156d565b916115a26040519384611538565b8294818452818301116114b0578281602093845f960137010152565b908060209392818452848401375f828201840152601f01601f1916010190565b908160209103126114b0575190565b3d15611617573d906115fe8261156d565b9161160c6040519384611538565b82523d5f602084013e565b606090565b908160209103126114b0575180151581036114b05790565b929091926107a0841480159061170b575b61170257611654368585611588565b602081519101207f0000000000000000000000000000000000000000000000000000000000000000036117025760205f959481866116bd948998604051978589968688019b8c37860192858401526040830137010186838201520301601f198101835282611538565b519060715afa6116cb6115ed565b816116f6575b816116da575090565b80516020808301935090820191909103126114b0575160011490565b805160201491506116d1565b50505050505f90565b50610ced85141561164556fe0000000000000000000000002194eac7d5585630af44b3d9d4851926f38846c3a2646970667358221220e493187ef7dc71f47cc5eacd4984248ff73077018d71de88615f3c6dc2b32a8f64736f6c634300081b0033';
+const qHex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+const qUnhex=h=>{h=String(h).replace(/^0x/,'');const a=new Uint8Array(h.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a};
+const qKeccak=b=>window.__veilKeccak(b);
+const qWord=v=>BigInt(v).toString(16).padStart(64,'0');
+const qWordBytes=v=>qUnhex(qWord(v));
+const qAddrBytes=a=>qUnhex(String(a).replace(/^0x/,''));
+const qConcat=parts=>{const n=parts.reduce((a,p)=>a+p.length,0),o=new Uint8Array(n);let x=0;parts.forEach(p=>{o.set(p,x);x+=p.length});return o};
+const qU64=v=>{const b=new Uint8Array(8);let x=BigInt(v);for(let i=7;i>=0;i--){b[i]=Number(x&255n);x>>=8n}return b};
+const qSel=sig=>qHex(qKeccak(new TextEncoder().encode(sig)).slice(0,4));
+const qBytesTail=bytes=>qWord(bytes.length)+qHex(bytes).padEnd(Math.ceil(bytes.length/32)*64,'0');
+function qDigest(acct,action,amount,recipient,nonce,deadline){
+ return qKeccak(qConcat([new TextEncoder().encode('VeilPrimeQuantum'),qWordBytes(97),qAddrBytes(acct),
+  new Uint8Array([action]),qU64(amount),qAddrBytes(recipient),qWordBytes(nonce),qWordBytes(deadline)]))}
+function qDigestOpen(acct,collateral,handle,proof,nonce,deadline){
+ return qKeccak(qConcat([new TextEncoder().encode('VeilPrimeQuantum'),qWordBytes(97),qAddrBytes(acct),
+  new Uint8Array([7]),qU64(collateral),qAddrBytes(C.Credit),qUnhex(handle),qKeccak(qUnhex(proof)),
+  qWordBytes(nonce),qWordBytes(deadline)]))}
+function qPayloadHash(spec){
+ const H=h=>qKeccak(qUnhex(h));
+ if(spec.kind==='pool')return qKeccak(qConcat([qAddrBytes(C.Pool),qUnhex(spec.price),H(spec.proof),qUnhex(spec.qty),H(spec.proof),qUnhex(spec.isBuy),H(spec.proof)]));
+ if(spec.kind==='policy')return qKeccak(qConcat([qAddrBytes(C.Policy),qUnhex(spec.cap),H(spec.proof),qU64(spec.minHealthBps),qAddrBytes(spec.auditor)]));
+ if(spec.kind==='allowlist')return qKeccak(qConcat([qAddrBytes(C.Policy),qAddrBytes(spec.target),new Uint8Array([spec.ok?1:0])]));
+ if(spec.kind==='revoke')return qKeccak(qAddrBytes(C.Policy));
+ if(spec.kind==='checkSpend')return qKeccak(qConcat([qAddrBytes(C.Policy),qAddrBytes(spec.target),qUnhex(spec.amt),H(spec.proof)]));
+ if(spec.kind==='receipt')return qKeccak(qConcat([qAddrBytes(C.Receipt),qUnhex(spec.actionHash),qUnhex(spec.disclosedHash)]));
+ throw new Error('Unknown Quantum action')}
+const Q_ACTION={pool:10,policy:11,allowlist:12,revoke:13,checkSpend:14,receipt:15};
+function qDigestPayload(acct,spec,nonce,deadline){
+ return qKeccak(qConcat([new TextEncoder().encode('VeilPrimeQuantum'),qWordBytes(97),qAddrBytes(acct),
+  new Uint8Array([Q_ACTION[spec.kind]]),qPayloadHash(spec),qWordBytes(nonce),qWordBytes(deadline)]))}
+async function qRpc(method,params){
+ const r=await fetch('https://bsc-testnet-rpc.publicnode.com',{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});const j=await r.json();
+ if(j.error)throw new Error(j.error.message||'RPC error');return j.result}
+async function qAccountState(){
+ if(!qAccount)throw new Error('No Quantum account yet. Open Quantum setup first. Nothing was sent.');
+ const [nonce,owner]=await Promise.all([
+  qRpc('eth_call',[{to:qAccount,data:'0x'+qSel('nonce()')},'latest']),
+  qRpc('eth_call',[{to:qAccount,data:'0x'+qSel('ownerKeyHash()')},'latest'])]);
+ return{nonce:BigInt(nonce),ownerKeyHash:owner.toLowerCase()}}
+function setQuantumSeed(seedHex){
+ const v=String(seedHex||'').trim().replace(/^0x/,'');
+ if(!/^[0-9a-fA-F]{64}$/.test(v)){qKp=null;return false}
+ qKp=window.ml_dsa65.keygen(qUnhex(v));try{sessionStorage.setItem('veilprime-quantum-seed-session',v.toLowerCase())}catch(e){}return true}
+function setQuantumAccount(addr){
+ if(!isAddr(addr))return false;qAccount=addr;
+ try{localStorage.setItem('veilprime-quantum-account',addr)}catch(e){}
+ updateModeUI();return true}
+async function qRequireReady(){
+ if(!qAccount)throw new Error('Quantum Mode needs setup first: deploy or paste a Quantum account on the Quantum page. Nothing was sent.');
+ if(!qKp){openSeedPrompt();throw new Error('Enter your ML-DSA seed to unlock Quantum Mode for this session. Seed is never stored. Nothing was sent.')}
+ const st=await qAccountState();
+ if(('0x'+qHex(qKeccak(qKp.publicKey)))!==st.ownerKeyHash)
+  throw new Error('This seed does not control the saved Quantum account. Check seed/account on Quantum setup. Nothing was sent.');
+ return st}
+function qEncode(spec,nonce,deadline,sig){
+ const pk=qKp.publicKey;
+ if(spec.kind==='core'){
+  return '0x'+qSel('execute(uint8,uint64,address,uint256,bytes,bytes)')+qWord(spec.action)+qWord(spec.amount)+
+   String(spec.recipient).replace(/^0x/,'').toLowerCase().padStart(64,'0')+qWord(deadline)+qWord(192)+qWord(192+32+1952)+
+   qBytesTail(pk)+qBytesTail(sig)}
+ if(spec.kind==='open'){
+  const proof=qUnhex(spec.proof),tail=qBytesTail(proof);
+  return '0x'+qSel('executeOpen(uint64,bytes32,bytes,uint256,bytes,bytes)')+qWord(spec.collateral)+
+   String(spec.handle).replace(/^0x/,'')+qWord(192)+qWord(deadline)+qWord(192+tail.length/2)+
+   qWord(192+tail.length/2+32+1952)+tail+qBytesTail(pk)+qBytesTail(sig)}
+ // module calls: dynamic bytes args then deadline,pk,sig — build with ethers-free ABI encoder
+ const dyn=[];let head='',sigStr='';
+ const wordHex=v=>qWord(v),addrHex=a=>String(a).replace(/^0x/,'').toLowerCase().padStart(64,'0');
+ const addDyn=bytes=>{dyn.push(bytes)};
+ if(spec.kind==='pool'){sigStr='executePoolOrder(bytes32,bytes,bytes32,bytes,bytes32,bytes,uint256,bytes,bytes)';
+  const proof=qUnhex(spec.proof);
+  head=String(spec.price).slice(2)+'@@0@@'+String(spec.qty).slice(2)+'@@1@@'+String(spec.isBuy).slice(2)+'@@2@@'+qWord(deadline)+'@@3@@'+'@@4@@';
+  addDyn(proof);addDyn(proof);addDyn(proof);addDyn(pk);addDyn(sig)}
+ else if(spec.kind==='policy'){sigStr='executeSetPolicy(bytes32,bytes,uint64,address,uint256,bytes,bytes)';
+  head=String(spec.cap).slice(2)+'@@0@@'+qWord(spec.minHealthBps)+addrHex(spec.auditor)+qWord(deadline)+'@@1@@'+'@@2@@';
+  addDyn(qUnhex(spec.proof));addDyn(pk);addDyn(sig)}
+ else if(spec.kind==='allowlist'){sigStr='executeAllowlist(address,bool,uint256,bytes,bytes)';
+  head=addrHex(spec.target)+qWord(spec.ok?1:0)+qWord(deadline)+'@@0@@'+'@@1@@';addDyn(pk);addDyn(sig)}
+ else if(spec.kind==='revoke'){sigStr='executeRevokeAuditor(uint256,bytes,bytes)';
+  head=qWord(deadline)+'@@0@@'+'@@1@@';addDyn(pk);addDyn(sig)}
+ else if(spec.kind==='checkSpend'){sigStr='executeCheckSpend(address,bytes32,bytes,uint256,bytes,bytes)';
+  head=addrHex(spec.target)+String(spec.amt).slice(2)+'@@0@@'+qWord(deadline)+'@@1@@'+'@@2@@';
+  addDyn(qUnhex(spec.proof));addDyn(pk);addDyn(sig)}
+ else if(spec.kind==='receipt'){sigStr='executeReceipt(bytes32,bytes32,uint256,bytes,bytes)';
+  head=String(spec.actionHash).slice(2)+String(spec.disclosedHash).slice(2)+qWord(deadline)+'@@0@@'+'@@1@@';
+  addDyn(pk);addDyn(sig)}
+ const headWords=head.replace(/@@\d+@@/g,'0'.repeat(64)).length/64;
+ let offset=headWords*32;const tails=dyn.map(b=>{const t=qBytesTail(b);const o=offset;offset+=t.length/2;return{ o,t}});
+ dyn.forEach((b,i)=>{head=head.replace('@@'+i+'@@',qWord(tails[i].o))});
+ return '0x'+qSel(sigStr)+head+tails.map(x=>x.t).join('')}
+async function qSend(spec,label){
+ const st=await qRequireReady();
+ const deadline=BigInt(Math.floor(Date.now()/1000)+3600);
+ const digest=spec.kind==='core'?qDigest(qAccount,spec.action,spec.amount,spec.recipient,st.nonce,deadline)
+  :spec.kind==='open'?qDigestOpen(qAccount,spec.collateral,spec.handle,spec.proof,st.nonce,deadline)
+  :qDigestPayload(qAccount,spec,st.nonce,deadline);
+ const sig=window.ml_dsa65.sign(digest,qKp.secretKey);
+ const data=qEncode(spec,st.nonce,deadline,sig);
+ await ensure();
+ const tx={from:account,to:qAccount,data,value:'0x0'};
+ try{const est=await window.ethereum.request({method:'eth_estimateGas',params:[tx]});
+  tx.gas='0x'+(BigInt(est)*120n/100n).toString(16)}catch(e){
+  throw new Error('Quantum transaction would fail simulation: '+((e&&e.message)||e)+'. Nothing was sent.')}
+ const hash=await window.ethereum.request({method:'eth_sendTransaction',params:[tx]});
+ return{hash,wait:async()=>{for(let i=0;i<90;i++){
+   const r=await qRpc('eth_getTransactionReceipt',[hash]).catch(()=>null);
+   if(r)return{hash,status:parseInt(r.status,16),contractAddress:r.contractAddress};
+   await new Promise(res=>setTimeout(res,2000))}
+  throw new Error('Transaction sent but not confirmed yet. Check explorer link.')}}}
+async function deployQuantum(seedHex){
+ if(seedHex&&!setQuantumSeed(seedHex))throw new Error('Generate or paste a valid 64-hex ML-DSA seed first. Nothing was sent.');
+ if(!qKp)throw new Error('Generate or paste your ML-DSA seed first. Nothing was sent.');
+ await ensure();
+ const data=Q_BYTECODE+qHex(qKeccak(qKp.publicKey));
+ const tx={from:account,data,value:'0x0'};
+ try{const est=await window.ethereum.request({method:'eth_estimateGas',params:[tx]});
+  tx.gas='0x'+(BigInt(est)*120n/100n).toString(16)}catch(e){}
+ const hash=await window.ethereum.request({method:'eth_sendTransaction',params:[tx]});
+ logTx('Deploy Quantum account v3',hash,'pending');
+ for(let i=0;i<90;i++){const r=await qRpc('eth_getTransactionReceipt',[hash]).catch(()=>null);
+  if(r){if(r.status!=='0x1'||!r.contractAddress)throw new Error('Deployment failed on-chain. No account created.');
+   setQuantumAccount(r.contractAddress);logTx('Deploy Quantum account v3',hash,'confirmed');
+   document.dispatchEvent(new CustomEvent('veil-tx',{detail:{label:'Deploy Quantum account v3',hash}}));
+   return{address:r.contractAddress,hash}}
+  await new Promise(res=>setTimeout(res,2000))}
+ throw new Error('Deploy sent but not confirmed yet. Check explorer link.')}
+function persistMode(){try{localStorage.setItem('veilprime-quantum-mode',qMode?'on':'off');
+ if(qAccount)localStorage.setItem('veilprime-quantum-account',qAccount)}catch(e){}}
+function updateModeUI(){
+ document.body.classList.toggle('quantum-on',!!qMode);
+ document.querySelectorAll('[data-q-toggle]').forEach(b=>{
+  b.classList.toggle('on',!!qMode);b.setAttribute('aria-checked',String(!!qMode));
+  b.querySelector('[data-q-toggle-label]').textContent=qMode?'Quantum ON':'Quantum';
+  b.title=qMode?'Quantum Mode on: actions use Quantum account '+(qAccount||'')+'. Click to return to normal wallet.'
+   :'Quantum Mode off: actions use normal wallet. Click to enable ML-DSA authorization.'});
+ document.querySelectorAll('[data-q-identity]').forEach(e=>{
+  e.textContent=qMode?('Quantum Mode · acting as '+(qAccount?trunc(qAccount):'setup needed')+(qKp?' · seed unlocked':' · seed locked')+(account?' · gas payer '+trunc(account):' · connect wallet for gas'))
+   :('Normal mode · acting as '+(account?trunc(account):'connect wallet'))});
+ const w=$('#tx-wallet');
+ if(w)w.textContent=qMode?('Quantum account '+(qAccount||'not set')+' · gas payer '+(account||'connect wallet')+' · BSC testnet (97)')
+  :(account?account+' · BSC testnet (97)':'Not connected');
+}
+async function setQuantumMode(on,opts){
+ opts=opts||{};
+ if(!on){qMode=false;persistMode();updateModeUI();closeWalletMenu();
+  setStatus('Quantum Mode off. Existing controls now act as your normal wallet.');
+  document.dispatchEvent(new CustomEvent('veil-mode-changed',{detail:{on:false}}));
+  refreshBalances();refreshDropdownBalances();refreshPositionState();return true}
+ if(!qAccount){
+  if(page!=='quantum'){setStatus('Quantum setup needed first: generate seed and deploy account.');location.href='quantum.html#setup';return false}
+  setStatus('Generate a seed and deploy your Quantum account first, then enable Quantum Mode.');return false}
+ if(!qKp&&!opts.seedHex){openSeedPrompt();return false}
+ if(opts.seedHex&&!setQuantumSeed(opts.seedHex)){setStatus('Seed must be 64 hex characters. Nothing changed.');return false}
+ try{await qRequireReady()}catch(e){setStatus(e.message);return false}
+ qMode=true;persistMode();updateModeUI();closeWalletMenu();
+ setStatus('Quantum Mode on. Every existing control now acts as Quantum account '+trunc(qAccount)+'; wallet only pays gas.');
+ document.dispatchEvent(new CustomEvent('veil-mode-changed',{detail:{on:true,account:qAccount}}));
+ refreshBalances();refreshDropdownBalances();refreshPositionState();return true}
+function openSeedPrompt(){
+ closeSeedPrompt();
+ const m=document.createElement('div');m.className='q-modal';m.id='q-seed-modal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');
+ m.innerHTML='<div class="q-modal-card"><h2>Unlock Quantum Mode</h2>'+
+ '<p>Enter the ML-DSA seed for Quantum account <b class="mono">'+trunc(qAccount||'')+'</b>. Seed stays in this tab session only (sessionStorage, cleared when tab closes), never localStorage or sent anywhere.</p>'+
+ '<label>ML-DSA seed (64 hex)<input class="inp num mono" id="q-modal-seed" autocomplete="off" spellcheck="false" placeholder="Paste 64-hex seed"></label>'+
+ '<p class="q-modal-status" id="q-modal-status" role="status"></p>'+
+ '<div class="q-row"><button type="button" class="cta q-ghost" id="q-modal-cancel">Cancel</button>'+
+ '<button type="button" class="cta" id="q-modal-enable">Enable Quantum</button></div></div>';
+ document.body.appendChild(m);
+ const input=m.querySelector('#q-modal-seed');input.focus();
+ m.querySelector('#q-modal-cancel').onclick=closeSeedPrompt;
+ m.addEventListener('pointerdown',e=>{if(e.target===m)closeSeedPrompt()});
+ m.querySelector('#q-modal-enable').onclick=async()=>{
+  const ok=await setQuantumMode(true,{seedHex:input.value});
+  if(ok)closeSeedPrompt();else m.querySelector('#q-modal-status').textContent='Seed does not match this Quantum account, or account could not be read. Nothing changed.'};
+ input.addEventListener('keydown',e=>{if(e.key==='Enter')m.querySelector('#q-modal-enable').click();
+  if(e.key==='Escape')closeSeedPrompt()})}
+function closeSeedPrompt(){const m=$('#q-seed-modal');if(m)m.remove()}
+function initQuantumMode(){
+ const actionsEl=document.querySelector('.site-header__actions');
+ if(actionsEl&&!document.querySelector('[data-q-toggle]')){
+  const b=document.createElement('button');b.type='button';b.className='q-toggle';b.dataset.qToggle='1';
+  b.setAttribute('role','switch');b.setAttribute('aria-label','Quantum Mode');
+  b.innerHTML='<span class="q-toggle-dot" aria-hidden="true"></span><span data-q-toggle-label>Quantum</span>';
+  b.onclick=()=>setQuantumMode(!qMode);
+  actionsEl.insertBefore(b,actionsEl.querySelector('.profile'))}
+ const hero=document.querySelector('.hero__content');
+ if(hero&&!document.querySelector('[data-q-identity]')){
+  const d=document.createElement('div');d.className='q-identity mono';d.dataset.qIdentity='1';hero.appendChild(d)}
+ // activity log is per-mode: label it, clear visual log on switch (chain history unchanged)
+ document.addEventListener('veil-mode-changed',()=>{const log=$('#tx-log');if(log)log.innerHTML=''});
+ updateModeUI();
+ if(qMode&&qAccount)refreshBalances();
+}
+
 // ---- actions ----
 const actions={
  async faucet(){await ensure();
-  await send('Claim 100,000 vUSD (test stable, minted on claim)',()=>contract('Token',1).faucet());
+  await send('Claim 100,000 vUSD (test stable, minted on claim)',()=>contract('Token',1).faucet(),{kind:'core',action:0,amount:0n,recipient:'0x0000000000000000000000000000000000000000'});
   const b=await readBalances();
-  setStatus('100,000 vUSD minted to your wallet. Wallet balance: '+fmtV(b.walletV)+'. Shield it in the Vault to use it as collateral. vUSD is a test stable with no real value; tBNB is only for gas.')},
+  setStatus('100,000 vUSD minted to active account. Balance: '+fmtV(b.walletV)+'. Shield it in the Vault to use it as collateral. vUSD is a test stable with no real value; tBNB is only for gas.')},
  async shield(){const amt=num($('#tx-shield-amt'),'a shield amount in vUSD');await ensure();
   const b=await readBalances();
-  if(amt>b.walletV){setStatus('Insufficient vUSD in wallet: you hold '+fmtV(b.walletV)+' but tried to shield '+fmtV(amt)+'. Claim vUSD from the faucet first. Nothing was sent.');
+  if(amt>b.walletV){setStatus('Insufficient vUSD in active account: you hold '+fmtV(b.walletV)+' but tried to shield '+fmtV(amt)+'. Claim vUSD from the faucet first. Nothing was sent.');
    const btn=document.querySelector('[data-tx="faucet"]');if(btn){btn.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>btn.focus(),350)}return}
-  const allowance=await contract('Token').allowance(account,C.Vault);
+  const allowance=qMode?BigInt(Math.round(amt)):await contract('Token').allowance(account,C.Vault);
   if(allowance<BigInt(Math.round(amt))){
    setStatus('Step 1 of 2: approve the Vault to pull '+fmtV(amt)+' from your wallet.');
    await send('Approve Vault for '+fmtV(amt),()=>contract('Token',1).approve(C.Vault,BigInt(Math.round(amt))))}
   setStatus('Step 2 of 2: shielding '+fmtV(amt)+' into vault custody.');
-  await send('Shield '+fmtV(amt)+' into vault',()=>contract('Vault',1).shield(BigInt(Math.round(amt))));
+  await send('Shield '+fmtV(amt)+' into vault',()=>contract('Vault',1).shield(BigInt(Math.round(amt))),{kind:'core',action:1,amount:BigInt(Math.round(amt)),recipient:'0x0000000000000000000000000000000000000000'});
   const b2=await readBalances();
   setStatus('Shielded. Shielded balance: '+fmtV(b2.shielded)+'. Wallet vUSD: '+fmtV(b2.walletV)+'. You can now open a position up to your shielded balance.')},
  async unshield(){const amt=num($('#tx-shield-amt'),'an unshield amount in vUSD');await ensure();
   const b=await readBalances();
   if(amt>b.shielded){setStatus('Insufficient shielded vUSD: shielded balance is '+fmtV(b.shielded)+'. Nothing was sent.');return}
-  await send('Unshield '+fmtV(amt)+' to wallet',()=>contract('Vault',1).unshield(BigInt(Math.round(amt))))},
+  await send('Unshield '+fmtV(amt)+' to '+(qMode?'Quantum account':'wallet'),()=>contract('Vault',1).unshield(BigInt(Math.round(amt))),{kind:'core',action:2,amount:BigInt(Math.round(amt)),recipient:'0x0000000000000000000000000000000000000000'})},
  async openPosition(){
   const collEl=$('#tx-coll'),cashEl=$('#tx-cash');
   const collV=parseFloat(String(collEl&&collEl.value||'').replace(/,/g,''));
@@ -502,13 +721,13 @@ const actions={
   setStatus('Step 2: encrypting cashflow in your browser. Collateral '+fmtV(collV)+' is debited from your shielded balance. This can take about 40 seconds. Your wallet prompt comes after encryption, keep this tab open.');
   const enc=await encrypt(C.Credit,[u64(cashV)]);
   setStatus('Step 3: encryption done. Confirm Open position in your wallet.');
-  await send('Open credit position with '+fmtV(collV)+' collateral',()=>contract('Credit',1).openPosition(BigInt(Math.round(collV)),enc.encryptedValues[0],enc.inputProof));
+  await send('Open credit position with '+fmtV(collV)+' collateral',()=>contract('Credit',1).openPosition(BigInt(Math.round(collV)),enc.encryptedValues[0],enc.inputProof),{kind:'open',collateral:BigInt(Math.round(collV)),handle:enc.encryptedValues[0],proof:enc.inputProof});
   const b2=await readBalances();
   setStatus('Position opened. Collateral: '+fmtV(b2.coll)+'. Max borrow at 75% LTV: '+fmtV(b2.maxBorrow)+'. Shielded balance left: '+fmtV(b2.shielded)+'.')},
  async borrow(){if(!await requirePosition())return;const amt=num($('#tx-amt'),'a borrow amount in vUSD');
   const b=await readBalances();
   if(amt>b.maxBorrow){setStatus('Borrow exceeds the 75% LTV limit: max borrow now is '+fmtV(b.maxBorrow)+' against '+fmtV(b.coll)+' collateral with '+fmtV(b.debt)+' debt. Nothing was sent.');return}
-  await send('Borrow '+fmtV(amt)+' (75% LTV enforced)',()=>contract('Credit',1).borrow(BigInt(Math.round(amt))));
+  await send('Borrow '+fmtV(amt)+' (75% LTV enforced)',()=>contract('Credit',1).borrow(BigInt(Math.round(amt))),{kind:'core',action:3,amount:BigInt(Math.round(amt)),recipient:'0x0000000000000000000000000000000000000000'});
   const b2=await readBalances();
   setStatus('Borrowed '+fmtV(amt)+' into your shielded balance. Debt: '+fmtV(b2.debt)+'. Shielded balance: '+fmtV(b2.shielded)+'.')},
  async repay(){if(!await requirePosition())return;const amt=num($('#tx-amt'),'a repay amount in vUSD');
@@ -516,12 +735,12 @@ const actions={
   if(b.debt<=0){setStatus('No outstanding debt to repay.');return}
   const paid=Math.min(amt,b.debt);
   if(paid>b.shielded){setStatus('Insufficient shielded vUSD to repay: shielded balance is '+fmtV(b.shielded)+' but repayment needs '+fmtV(paid)+'. Shield more vUSD first. Nothing was sent.');return}
-  await send('Repay '+fmtV(paid),()=>contract('Credit',1).repay(BigInt(Math.round(amt))));
+  await send('Repay '+fmtV(paid),()=>contract('Credit',1).repay(BigInt(Math.round(amt))),{kind:'core',action:4,amount:BigInt(Math.round(amt)),recipient:'0x0000000000000000000000000000000000000000'});
   const b2=await readBalances();
   setStatus('Repaid '+fmtV(paid)+'. Debt left: '+fmtV(b2.debt)+'. Shielded balance: '+fmtV(b2.shielded)+'.')},
  async health(){if(!await requirePosition())return;
-  await send('Health check (pokeHealth)',()=>contract('Credit',1).pokeHealth(account));
-  try{const h=await contract('Credit').isLiquidatable(account);
+  await send('Health check (pokeHealth)',()=>contract('Credit',1).pokeHealth(actorAddress()),{kind:'core',action:9,amount:0n,recipient:'0x0000000000000000000000000000000000000000'});
+  try{const h=await contract('Credit').isLiquidatable(actorAddress());
    const c=await fheClient();const res=await c.decryptPublicValues({encryptedValues:[h]});
    const v=res[0]&&(res[0].value!==undefined?res[0].value:res[0]);
    setStatus('is_liquidatable = '+String(v)+' (only this boolean decrypts).');
@@ -533,17 +752,18 @@ const actions={
   const pool=contract('Pool');
   if(Math.floor(Date.now()/1000)>=Number(await pool.epochEnds())){
    setStatus('Epoch ended. Closing it first, then sealing your order…');
-   await send('Close epoch',()=>contract('Pool',1).closeEpoch())}
+   await send('Close epoch',()=>contract('Pool',1).closeEpoch(),{kind:'core',action:8,amount:0n,recipient:'0x0000000000000000000000000000000000000000'})}
   const enc=await encrypt(C.Pool,[u64(price*100),u64(qty),bool(isBuy)]);
   if(Math.floor(Date.now()/1000)>=Number(await pool.epochEnds()))
-   await send('Close epoch',()=>contract('Pool',1).closeEpoch());
+   await send('Close epoch',()=>contract('Pool',1).closeEpoch(),{kind:'core',action:8,amount:0n,recipient:'0x0000000000000000000000000000000000000000'});
   await send('Sealed '+(isBuy?'BUY':'SELL')+' order (encrypted)',()=>contract('Pool',1).submitOrder(
-   enc.encryptedValues[0],enc.inputProof,enc.encryptedValues[1],enc.inputProof,enc.encryptedValues[2],enc.inputProof));
+   enc.encryptedValues[0],enc.inputProof,enc.encryptedValues[1],enc.inputProof,enc.encryptedValues[2],enc.inputProof),
+   {kind:'pool',price:enc.encryptedValues[0],qty:enc.encryptedValues[1],isBuy:enc.encryptedValues[2],proof:enc.inputProof});
   const n=await pool.orderCount();setStatus('Order sealed on-chain. Total sealed orders: '+n.toString())},
  async closeEpoch(){await ensure();
   const ends=Number(await contract('Pool').epochEnds());const left=ends-Math.floor(Date.now()/1000);
   if(left>0){setStatus('Epoch is still open. It can be closed in about '+left+'s.');return}
-  await send('Close epoch',()=>contract('Pool',1).closeEpoch())},
+  await send('Close epoch',()=>contract('Pool',1).closeEpoch(),{kind:'core',action:8,amount:0n,recipient:'0x0000000000000000000000000000000000000000'})},
  async policy(){await ensure();
   const cap=num($('#tx-cap'),'a daily cap'),hf=num($('#tx-minhf'),'a minimum health factor');
   const sel=$('#tx-scope');const scope=sel?sel.selectedIndex:0;
@@ -551,28 +771,28 @@ const actions={
   if(audRaw&&!/^0x[0-9a-fA-F]{40}$/.test(audRaw))throw new Error('Auditor address is not a valid wallet address. Fix it or leave it empty, then save again. Nothing was sent.');
   const auditor=audRaw||'0x0000000000000000000000000000000000000000';
   const enc=await encrypt(C.Policy,[u64(cap)]);
-  await send('Save policy (encrypted cap)',()=>contract('Policy',1).setPolicy(enc.encryptedValues[0],enc.inputProof,BigInt(Math.round(hf*10000)),auditor));
+  await send('Save policy (encrypted cap)',()=>contract('Policy',1).setPolicy(enc.encryptedValues[0],enc.inputProof,BigInt(Math.round(hf*10000)),auditor),{kind:'policy',cap:enc.encryptedValues[0],proof:enc.inputProof,minHealthBps:BigInt(Math.round(hf*10000)),auditor});
   const targets=scope===1?[C.Pool]:scope===2?[C.Credit]:[C.Pool,C.Credit,C.Vault];
-  for(const t of targets)await send('Allowlist '+t.slice(0,8)+'…',()=>contract('Policy',1).setAllowlist(t,true))},
+  for(const t of targets)await send('Allowlist '+t.slice(0,8)+'…',()=>contract('Policy',1).setAllowlist(t,true),{kind:'allowlist',target:t,ok:true})},
  async preflight(){if(!await requirePolicy())return;
   const amt=num($('#tx-amt'),'a pre-flight amount');
   const enc=await encrypt(C.Policy,[u64(amt)]);
-  await send('Pre-flight spend check (encrypted)',()=>contract('Policy',1).checkSpend(account,C.Pool,enc.encryptedValues[0],enc.inputProof));
+  await send('Pre-flight spend check (encrypted)',()=>contract('Policy',1).checkSpend(actorAddress(),C.Pool,enc.encryptedValues[0],enc.inputProof),{kind:'checkSpend',target:C.Pool,amt:enc.encryptedValues[0],proof:enc.inputProof});
   await actions.receipt('preflight')},
  async receipt(kind){await ensure();await loadLib();
-  const a=lib.keccak256(lib.toUtf8Bytes('veilprime:'+(kind||page)+':'+account+':'+Date.now()));
+  const a=lib.keccak256(lib.toUtf8Bytes('veilprime:'+(kind||page)+':'+actorAddress()+':'+Date.now()));
   const d=lib.keccak256(lib.toUtf8Bytes('disclosed:policy-compliance-only'));
-  const r=await send('Issue privacy receipt',()=>contract('Receipt',1).issue(a,d));
+  const r=await send('Issue privacy receipt',()=>contract('Receipt',1).issue(a,d),{kind:'receipt',actionHash:a,disclosedHash:d});
   const n=await contract('Receipt').count();
   setStatus('Receipt issued on-chain. Total receipts: '+n.toString());
   return r},
  async revokeAuditor(){if(!await requirePolicy())return;
-  const pol=await contract('Policy').policyOf(account);
+  const pol=await contract('Policy').policyOf(actorAddress());
   if(!pol[1]||/^0x0+$/.test(pol[1])){setStatus('No auditor view key is set on your policy. Nothing to revoke.');return}
-  await send('Revoke auditor view key',()=>contract('Policy',1).revokeAuditor())},
+  await send('Revoke auditor view key',()=>contract('Policy',1).revokeAuditor(),{kind:'revoke'})},
  async exportReceipt(){const r=await actions.receipt('export');
   const data={project:'VeilPrime',network:'BSC testnet (97)',wallet:account,tx:r.hash,
-   contracts:C,exportedAt:new Date().toISOString(),note:'Privacy receipt issued on-chain; amounts stay FHE-encrypted.'};
+   contracts:C,mode:qMode?'Quantum (ML-DSA-65)':'Normal wallet',actor:actorAddress(),exportedAt:new Date().toISOString(),note:'Privacy receipt issued on-chain; amounts stay FHE-encrypted.'};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
   a.download='veilprime-receipt.json';a.click();setStatus('Receipt issued on-chain and exported as JSON.')}
 };
@@ -625,6 +845,7 @@ function inject(){
   if(main)main.appendChild(p);else anchor.after(p)}
  else anchor.after(p);
  $$('[data-tx]').forEach(b=>b.onclick=guard(()=>actions[b.dataset.tx]()));
+ initQuantumMode();
 }
 inject();
 try{const pending=sessionStorage.getItem('veil-pending-status');
@@ -643,6 +864,6 @@ setInterval(()=>{if(account&&!walletMemory()){
  setStatus('Wallet sign-in expired after 24 hours. Connect your wallet to sign in again.');
  document.dispatchEvent(new CustomEvent('veil-wallet-disconnected'))}},30000);
 detectConnected();
-window.__veilTx={logTx,actions,connect,disconnectWallet,C,readBalances,refreshBalances,setConnectedUI,detectConnected,renderProfile,refreshBalance,ensure,walletMemory,hasPosition,requirePosition,refreshPositionState,validateSend,parseTbnb,fmtWei,gasBufferWei,toggleWalletMenu,refreshDropdownBalances,ddState:()=>ddState};
+window.__veilTx={logTx,actions,connect,disconnectWallet,C,readBalances,refreshBalances,setConnectedUI,detectConnected,renderProfile,refreshBalance,ensure,walletMemory,hasPosition,requirePosition,refreshPositionState,validateSend,parseTbnb,fmtWei,gasBufferWei,toggleWalletMenu,refreshDropdownBalances,ddState:()=>ddState,actorAddress,quantumState:()=>({on:qMode,account:qAccount,hasSeed:!!qKp}),setQuantumSeed,setQuantumAccount,deployQuantum,setQuantumMode,updateModeUI,qDigest,qPayloadHash,qEncode};
 refreshPositionState();
 })();

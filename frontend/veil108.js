@@ -370,8 +370,11 @@ async function pollWallet(){
   try{const a=await window.ethereum.request({method:'eth_accounts'});
    if(a&&a[0]&&a[0].toLowerCase()===memory.account.toLowerCase())acc=a[0];
    else if(a)try{localStorage.removeItem(VEIL_WALLET_MEMORY_KEY)}catch(e){}}catch(e){}}
- V.account=acc;
- setLive('my-wallet',acc?trunc(acc):'not connected');
+ let qOn=false,qAcc=null;
+ try{qOn=localStorage.getItem('veilprime-quantum-mode')==='on';qAcc=localStorage.getItem('veilprime-quantum-account')}catch(e){}
+ if(qOn&&qAcc&&/^0x[0-9a-fA-F]{40}$/.test(qAcc))acc=qAcc;
+ V.account=acc;V.quantum=qOn&&acc===qAcc;
+ setLive('my-wallet',acc?(V.quantum?'Quantum '+trunc(acc):trunc(acc)):'not connected');
  if(!acc){
   setLive('my-position','Connect wallet');setLive('my-position2','connect wallet');
   setLive('my-liquidatable','Connect wallet');
@@ -419,6 +422,7 @@ document.addEventListener('veil-tx',()=>setTimeout(pollChain,1500));
 if(window.ethereum&&window.ethereum.on)window.ethereum.on('accountsChanged',()=>pollWallet());
 document.addEventListener('veil-wallet-connected',()=>pollWallet());
 document.addEventListener('veil-wallet-disconnected',()=>pollWallet());
+document.addEventListener('veil-mode-changed',()=>{pollWallet();pollChain()});
 let rsz;addEventListener('resize',()=>{clearTimeout(rsz);rsz=setTimeout(()=>paintAll(false),220)});
 
 /* v75: no entrance/scroll/page animation (Afterhours parity); navigation immediate. */

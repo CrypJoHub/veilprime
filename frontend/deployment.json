@@ -1,6 +1,6 @@
 {
   "project": "VeilPrime",
-  "version": "v108 + Quantum Mode (live; ML-DSA-65 open position wired)",
+  "version": "v108 + Quantum global toggle v3 (real module proof)",
   "network": "bscTestnet",
   "chainId": 97,
   "deployer": "0x038E767e1b35b5C1B657413B3B57698C136Bd393",
@@ -48,13 +48,10 @@
   },
   "finalBalance": "0.0000200372",
   "walletDropdown": {
-    "balances": "vUSD, shielded vUSD, tBNB gas in dropdown, auto-refresh",
-    "mainView": "Send + Receive buttons only, Disconnect, no QR code",
-    "receive": "copies wallet address automatically",
-    "send": "second view inside dropdown card: recipient, amount, Max, tBNB/vUSD, validation",
-    "keyboardFix": "viewport resize (mobile keyboard) repositions card instead of closing it",
-    "network": "Switch/add BSC Testnet only when on wrong network",
-    "corners": "dropdown card slightly rounded 14px"
+    "receive": "QR + full address + copy, BSC Testnet chain 97",
+    "send": "tBNB/vUSD with validation, Max (tBNB keeps gas buffer), wallet-signed, tx link, balance refresh",
+    "addVusd": "wallet_watchAsset vUSD decimals 0 contract 0xA3CcF01f83Ba31cC62b3c03ccD10e5Dc406012A0",
+    "network": "Switch/add BSC Testnet button when wallet on wrong network"
   },
   "quantumMode": {
     "scheme": "ML-DSA-65 (FIPS 204) via Hooke/BEP-736 precompile 0x71, 9000 gas",
@@ -75,10 +72,25 @@
       "shielded": 25000,
       "nonce": 4
     },
-    "mainnet": "Hooke pending on BSC mainnet; testnet live 2026-12-21"
-  },
-  "activity": {
-    "position": "below Contracts live panel",
-    "cards": "one card per tx hash, newest first, pending updates in place to confirmed"
+    "mainnet": "Hooke pending on BSC mainnet; testnet live 2026-12-21",
+    "accountContractV3": "VeilQuantumAccount v3 (core + Dark Pool/Policy/Receipts/health/epoch; global toggle; no ECDSA owner/admin/upgrade/recovery)",
+    "modulesProof": "17/17 real BSC testnet transactions/checks: deploy, claim, shield, policy set/allowlist/check, receipt, dark pool close/order; wrong key/ECDSA-alone/replay/tamper/expired rejected",
+    "proofAccountV3": "0xE5CBc9B69633377C9Bc381262bDede7BAdc1DD48",
+    "proofTxsV3": {
+      "deploy": "0x5eef786c9dc858e62aadc052754041e3a60f6c9e84abba44e1c3219931d69b3c",
+      "core_claim": "0x857b202b233c64157ebcdda6fca4b15806b3ef0dda2d0050b8f4dff142521052",
+      "core_shield_1000": "0x51ce1fc586d7ca2cd929b437af06d3e261cb2b3510de7b84948ba2921f9389e7",
+      "policy_set": "0x57c76fb1b7c57ccc25f1633ff7a6f686362c06e82635e8b592376fa629b6590f",
+      "policy_allowlist": "0x459e9bcf79be41c04a0006d89ea5c7e1ec8c8296d93566665f334dff4ff19f59",
+      "policy_check_spend": "0xf5f3cec0e8963b8687f52126d67fedae74e4dbe15a68a3e1dc578fb1acc84057",
+      "receipt_issue": "0x3dfd37c80d8128d47929db3491b080707a5907567d28f909d0733778e2a1c9c1",
+      "darkpool_close_epoch": "0xe7c3ff4d12cb7133fb6dce86d15cb5494fbbbf8883f20fd51908d7ec3bac2bda",
+      "darkpool_order": "0x4b71cdbbc28992d5b8044b552e69f65cbb267e59bb043ee38dbb62283529cbf5"
+    },
+    "positionAfterProofV3": {
+      "vusd": 99000,
+      "shielded": 1000,
+      "nonce": 8
+    }
   }
 }
