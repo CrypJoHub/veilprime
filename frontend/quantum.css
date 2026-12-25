@@ -1,0 +1,18 @@
+/* Quantum Mode additions — v108 design tokens only (white / Coinbase blue / mono). */
+.mnav{grid-template-columns:repeat(8,1fr)}
+@media(max-width:1439px){.site-header__link{padding:12px 9px}}
+.q-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.q-row .cta{width:100%}
+.q-ghost{background:#fff;color:#0052ff;box-shadow:inset 0 0 0 1.5px #0052ff}
+.q-info{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;margin-left:5px;padding:0;
+  border:1.5px solid #0052ff;border-radius:50%;background:#fff;color:#0052ff;font:700 11px/1 "Roboto Mono",monospace;
+  cursor:pointer;vertical-align:-4px;-webkit-tap-highlight-color:transparent}
+.q-info:hover{background:#0052ff;color:#fff}
+.q-page .band--black label{color:#dbe7ff;display:block;margin:14px 0 6px}
+.q-pop{max-width:72ch;border:1px solid #d3def5;border-left:3px solid #0052ff;background:#f4f8ff;color:#0a1f44;
+  padding:12px 14px;margin:8px 0;font-size:13px;line-height:1.55;text-wrap:pretty}
+.q-pop p{margin:0 0 8px}.q-pop p:last-child{margin:0}
+#q-status{max-width:72ch;text-wrap:pretty}
+#q-tx a{color:#0052ff;font-family:"Roboto Mono",monospace;font-size:12px;word-break:break-all}
+#q-seed,#q-account,#q-recipient{font-family:"Roboto Mono",monospace;font-size:12px}
+@media(max-width:899px){.q-row{grid-template-columns:1fr 1fr}.q-info{width:20px;height:20px}}
