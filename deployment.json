@@ -1,6 +1,6 @@
 {
   "project": "VeilPrime",
-  "version": "v108-wallet-simple (live; contracts unchanged from v104)",
+  "version": "v108 + Quantum Mode (live; ML-DSA-65 open position wired)",
   "network": "bscTestnet",
   "chainId": 97,
   "deployer": "0x038E767e1b35b5C1B657413B3B57698C136Bd393",
@@ -55,6 +55,27 @@
     "keyboardFix": "viewport resize (mobile keyboard) repositions card instead of closing it",
     "network": "Switch/add BSC Testnet only when on wrong network",
     "corners": "dropdown card slightly rounded 14px"
+  },
+  "quantumMode": {
+    "scheme": "ML-DSA-65 (FIPS 204) via Hooke/BEP-736 precompile 0x71, 9000 gas",
+    "accountContract": "VeilQuantumAccount v2 (execute + executeOpen; no ECDSA owner/admin/upgrade/recovery)",
+    "proofAccountV2": "0xbF3687A358f1580cD904d99635d8d0a637bdE64A",
+    "ownerKeyHash": "0x3a6db9ae641701bae3b4eaa24147f8619ce41ff10041a9666a92cc659a46c78b",
+    "proofAccountV1": "0x23cd8c7b67873739FD33F716459793FF1425AA39",
+    "proofTxsV2": {
+      "deploy": "0x6aa0cdaee2d882d51b5a5e7838683d8129d4471d006c7a815caf2dd6227a9696",
+      "pqShield45000": "0x504827236f389902ba6fd9e877e5bcb35ce3a9fb2fcc91c068133e071b7c3415",
+      "pqOpenPosition40000": "0x7113e0b30e2f9cbe3b81547e60bb4fe08c6115aabb1c23f0fdbe486235ea5ac6",
+      "pqBorrow30000": "0x32297051f5c45c661a43d46fd03848e02fd9a38edcf7516f174d24e91a3276ba",
+      "pqRepay10000": "0xcd3ba59c6e2524947a53594ca265c5a318a752c1d4e9bd6a9eac634f8104ac7b"
+    },
+    "positionAfterProof": {
+      "collateral": 40000,
+      "debt": 20000,
+      "shielded": 25000,
+      "nonce": 4
+    },
+    "mainnet": "Hooke pending on BSC mainnet; testnet live 2026-12-21"
   },
   "activity": {
     "position": "below Contracts live panel",

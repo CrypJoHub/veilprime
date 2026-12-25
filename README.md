@@ -20,6 +20,28 @@ wallet activity block sits below the "Contracts live" panel, one card per
 transaction hash, newest first, pending updating in place to confirmed.
 Contracts are unchanged from v104.
 
+**Quantum Mode — post-quantum authorization (live).** VeilPrime's FHE data
+is lattice-based, already post-quantum in its hardness assumption; the weak
+link was ECDSA wallet authorization. Quantum Mode closes it with an
+ML-DSA-65 (FIPS 204) smart account verified by BSC testnet's native
+Hooke/BEP-736 precompile at `0x71` (9,000 gas, live on Chapel since
+2026-12-21). The Quantum account (`contracts/VeilQuantumAccount.sol`) has an
+immutable owner-key hash and **no ECDSA owner, admin, upgrade, or recovery
+path** — a normal wallet only pays gas and cannot authorize anything.
+Claim, shield, unshield, open position, borrow, repay, and send are signed
+in-browser with the ML-DSA seed; signatures bind chain, account, action,
+amounts, the FHE cashflow handle and proof hash, nonce, and deadline, so
+the gas payer cannot swap or replay them. Open position keeps the v104
+enforcement: collateral capped by shielded balance, borrow capped at
+75% LTV. Proven on BSC testnet 20/20 — PQ shield 45,000 vUSD, PQ open
+40,000 (cashflow 25,000 FHE-encrypted for the Quantum account), PQ borrow
+30,000 at cap, PQ repay 10,000; wrong key, ECDSA-alone, replay, tampered
+amount, and swapped proof all rejected. Full record:
+[docs/QUANTUM-MODE.md](docs/QUANTUM-MODE.md). Honest limits: the outer
+transaction envelope is still ECDSA-signed by the gas payer (that key
+controls nothing), Hooke is pending on BSC mainnet, lost seed = lost
+account (no rotation/recovery yet), unaudited.
+
 **v104 — balance enforcement.** The base currency is **Veil USD (vUSD)**,
 a faucet-minted test stable with no real value; **tBNB is gas only**, never
 collateral. Claim vUSD from the faucet (mints **100,000 vUSD** to your
@@ -108,15 +130,17 @@ from 2026-12-21. The v103 ConfidentialVault
 ## Repository layout
 
 ```
-frontend/    Live static site (v108): 7 pages, veil108.css/js, veil108-tx.js,
+frontend/    Live static site (v108 + Quantum Mode): 8 pages (incl. quantum.html),
+             veil108.css/js, veil108-tx.js, quantum.css/js, ml-dsa.bundle.js,
              bundled @fhevm/sdk + ethers (veil-lib.js), deployment.json
 contracts/   VeilPrime.sol (core modules), VeilPrimeV104.sol (vUSD,
-             ConfidentialVaultV2, CreditEngineV2)
+             ConfidentialVaultV2, CreditEngineV2), VeilQuantumAccount.sol
+             (ML-DSA-65 Quantum Mode account)
 test/        Hardhat tests (health-math mirror + non-FHE paths,
              veilprime-v104.test.mjs balance-enforcement suite)
 scripts/     deploy.mjs (Hardhat), deploy-v18.mjs (tight-budget variant),
              deploy-v104.mjs (v104 contracts)
-docs/        THREAT-MODEL.md, NYM-ROUTING-REPORT.md
+docs/        THREAT-MODEL.md, NYM-ROUTING-REPORT.md, QUANTUM-MODE.md
 deployment.json   Public BSC testnet deployment record
 ```
 
@@ -170,6 +194,11 @@ to `https://bsc-testnet-rpc.publicnode.com`; override with `BSC_RPC`.
 ## Honest limitations
 
 - **Testnet only, not audited.** No real funds; do not use on mainnet.
+- **Quantum Mode is testnet-only today.** ML-DSA-65 verification uses the
+  Hooke precompile live on BSC testnet; mainnet Hooke activation is
+  pending. The gas payer's ECDSA envelope remains, but that key has no
+  authority over the Quantum account. Lost ML-DSA seed = lost account;
+  no rotation or recovery yet.
 - **Dark Pool is a scoped adapter.** Sealed order intake and epoch lifecycle
   exist; FHE matching, uniform clearing, and settlement do not.
 - **Browser Nym traffic is direct RPC, not mixnet-routed.** The Nym page runs
